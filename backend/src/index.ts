@@ -1,5 +1,5 @@
 import dotenv from "dotenv";
-import app from "./app.ts";
+import { createApp } from "./app.ts";
 import { initAuth } from "./config/auth.ts";
 import { connectDB, disconnectDB } from "./config/db.ts";
 
@@ -14,6 +14,7 @@ async function startServer(): Promise<void> {
   await connectDB();
   initAuth();
 
+  const app = createApp();
   const server = app.listen(port, () => {
     console.log(`Server listening on http://localhost:${port}`);
   });

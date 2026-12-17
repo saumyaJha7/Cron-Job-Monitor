@@ -1,4 +1,5 @@
 import express, {
+  type Express,
   type NextFunction,
   type Request,
   type Response,
@@ -7,8 +8,6 @@ import { toNodeHandler } from "better-auth/node";
 import { getAuth } from "./config/auth.ts";
 import { pingDB } from "./config/db.ts";
 import userRouter from "./routes/user.routes.ts";
-
-const app = express();
 
 function getAllowedOrigins(): Set<string> {
   const origins = new Set<string>();
@@ -32,79 +31,90 @@ function getAllowedOrigins(): Set<string> {
   return origins;
 }
 
-app.use((req, res, next) => {
-  const origin = req.headers.origin;
-  if (origin && getAllowedOrigins().has(origin)) {
-    res.setHeader("Access-Control-Allow-Origin", origin);
-    res.setHeader("Vary", "Origin");
-    res.setHeader("Access-Control-Allow-Credentials", "true");
-    res.setHeader(
-      "Access-Control-Allow-Methods",
-      "GET,POST,PUT,PATCH,DELETE,OPTIONS",
-    );
-    res.setHeader(
-      "Access-Control-Allow-Headers",
-      "Content-Type, Authorization",
-    );
+/**
+ * Builds and configures the Express application after database and Better Auth
+ * initialization have completed.
+ */
+export function createApp(): Express {
+  const app = express();
+  const authHandler = toNodeHandler(getAuth());
 
-    if (req.method === "OPTIONS") {
-      res.sendStatus(204);
-      return;
+  app.use((req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin && getAllowedOrigins().has(origin)) {
+      res.setHeader("Access-Control-Allow-Origin", origin);
+      res.setHeader("Vary", "Origin");
+      res.setHeader("Access-Control-Allow-Credentials", "true");
+      res.setHeader(
+        "Access-Control-Allow-Methods",
+        "GET,POST,PUT,PATCH,DELETE,OPTIONS",
+      );
+      res.setHeader(
+        "Access-Control-Allow-Headers",
+        "Content-Type, Authorization",
+      );
+
+      if (req.method === "OPTIONS") {
+        res.sendStatus(204);
+        return;
+      }
     }
-  }
 
-  next();
-});
-
-// Mount Better Auth before express.json() so it can parse raw request bodies.
-app.all("/api/auth{/*splat}", (req, res, next) => {
-  Promise.resolve(toNodeHandler(getAuth())(req, res)).catch(next);
-});
-
-app.use(express.json());
-
-app.get("/", (_req, res) => {
-  res.json({
-    name: "cron-job-monitoring-system",
-    status: "ok",
+    next();
   });
-});
 
-app.get("/health", async (_req, res) => {
-  const dbConnected = await pingDB();
-  res.status(dbConnected ? 200 : 503).json({
-    status: dbConnected ? "ok" : "error",
-    database: dbConnected ? "connected" : "disconnected",
+  // Mount Better Auth before express.json() so it can parse raw request bodies.
+  app.all("/api/auth{/*splat}", (req, res, next) => {
+    Promise.resolve(authHandler(req, res)).catch(next);
   });
-});
 
-app.use("/api", userRouter);
+  app.use(express.json());
 
-app.use((_req, res) => {
-  res.status(404).json({ error: "Not Found" });
-});
+  app.get("/", (_req, res) => {
+    res.json({
+      name: "cron-job-monitoring-system",
+      status: "ok",
+    });
+  });
 
-app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
-  console.error("Unhandled request error:", err);
+  app.get("/health", async (_req, res) => {
+    const dbConnected = await pingDB();
+    res.status(dbConnected ? 200 : 503).json({
+      status: dbConnected ? "ok" : "error",
+      database: dbConnected ? "connected" : "disconnected",
+    });
+  });
 
-  if (res.headersSent) {
-    return;
-  }
+  app.use("/api", userRouter);
 
-  const statusCode =
-    typeof err === "object" &&
-    err !== null &&
-    "statusCode" in err &&
-    typeof err.statusCode === "number"
-      ? err.statusCode
-      : 500;
+  app.use((_req, res) => {
+    res.status(404).json({ error: "Not Found" });
+  });
 
-  const message =
-    statusCode < 500 && err instanceof Error
-      ? err.message
-      : "Internal Server Error";
+  app.use(
+    (err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+      console.error("Unhandled request error:", err);
 
-  res.status(statusCode).json({ error: message });
-});
+      if (res.headersSent) {
+        return;
+      }
 
-export default app;
+      const statusCode =
+        typeof err === "object" &&
+        err !== null &&
+        "statusCode" in err &&
+        typeof err.statusCode === "number"
+          ? err.statusCode
+          : 500;
+
+      const message =
+        statusCode < 500 && err instanceof Error
+          ? err.message
+          : "Internal Server Error";
+
+      res.status(statusCode).json({ error: message });
+    },
+  );
+
+  return app;
+}

@@ -1,6 +1,6 @@
 import dns from "node:dns";
 import dotenv from "dotenv";
-import { MongoClient, ServerApiVersion, type Db } from "mongodb";
+import mongoose from "mongoose";
 
 dotenv.config({
   path: new URL("../../.env", import.meta.url),
@@ -11,9 +11,7 @@ const DEFAULT_DB_NAME = "cron_job_monitor";
 const LOOPBACK_DNS_HOSTS = new Set(["127.0.0.1", "::1", "localhost"]);
 const FALLBACK_DNS_SERVERS = ["8.8.8.8", "1.1.1.1"];
 
-let client: MongoClient | null = null;
-let db: Db | null = null;
-let connectPromise: Promise<Db> | null = null;
+let connectPromise: Promise<mongoose.mongo.Db> | null = null;
 
 /**
  * Ensures non-loopback DNS servers are configured before `mongodb+srv://` SRV/TXT lookups.
@@ -50,32 +48,45 @@ function isSrvRefusedError(error: unknown): boolean {
   );
 }
 
-async function createAndConnectClient(uri: string): Promise<MongoClient> {
-  const mongoClient = new MongoClient(uri, {
-    serverApi: {
-      version: ServerApiVersion.v1,
-      strict: true,
-      deprecationErrors: true,
-    },
-  });
-
+async function openMongooseConnection(
+  uri: string,
+  dbName: string,
+): Promise<mongoose.mongo.Db> {
   try {
-    await mongoClient.connect();
-    await mongoClient.db("admin").command({ ping: 1 });
-    return mongoClient;
+    await mongoose.connect(uri, {
+      dbName,
+      serverApi: {
+        version: mongoose.mongo.ServerApiVersion.v1,
+        strict: true,
+        deprecationErrors: true,
+      },
+    });
+
+    const db = mongoose.connection.db;
+    if (!db) {
+      throw new Error(
+        "Mongoose connected, but native Db instance is unavailable.",
+      );
+    }
+
+    await mongoose.connection.getClient().db("admin").command({ ping: 1 });
+    return db;
   } catch (error) {
-    await mongoClient.close().catch(() => {});
+    await mongoose.disconnect().catch(() => {});
     throw error;
   }
 }
 
 /**
- * Establishes and caches a MongoDB Atlas connection using the official driver
+ * Establishes and caches a centralized Mongoose connection to MongoDB Atlas
  * with Stable API v1 enabled.
  */
-export async function connectDB(): Promise<Db> {
-  if (db) {
-    return db;
+export async function connectDB(): Promise<mongoose.mongo.Db> {
+  if (
+    mongoose.connection.readyState === mongoose.ConnectionStates.connected &&
+    mongoose.connection.db
+  ) {
+    return mongoose.connection.db;
   }
 
   if (connectPromise) {
@@ -95,26 +106,20 @@ export async function connectDB(): Promise<Db> {
     }
 
     try {
-      let mongoClient: MongoClient;
+      let db: mongoose.mongo.Db;
       try {
-        mongoClient = await createAndConnectClient(uri);
+        db = await openMongooseConnection(uri, dbName);
       } catch (error) {
         if (isSrvRefusedError(error) && !process.env.DNS_SERVERS?.trim()) {
           dns.setServers(FALLBACK_DNS_SERVERS);
-          mongoClient = await createAndConnectClient(uri);
+          db = await openMongooseConnection(uri, dbName);
         } else {
           throw error;
         }
       }
 
-      client = mongoClient;
-      db = mongoClient.db(dbName);
-      console.log(`Connected to MongoDB Atlas (database: ${dbName})`);
+      console.log(`Connected to MongoDB Atlas via Mongoose (database: ${dbName})`);
       return db;
-    } catch (error) {
-      client = null;
-      db = null;
-      throw error;
     } finally {
       connectPromise = null;
     }
@@ -124,35 +129,44 @@ export async function connectDB(): Promise<Db> {
 }
 
 /**
- * Returns the active MongoDB database instance.
+ * Returns the active native MongoDB Db instance backed by Mongoose.
  */
-export function getDB(): Db {
-  if (!db) {
+export function getDB(): mongoose.mongo.Db {
+  if (
+    mongoose.connection.readyState !== mongoose.ConnectionStates.connected ||
+    !mongoose.connection.db
+  ) {
     throw new Error("Database not initialized. Call connectDB() first.");
   }
-  return db;
+  return mongoose.connection.db;
 }
 
 /**
- * Returns the active MongoClient instance.
+ * Returns the shared native MongoClient instance managed by Mongoose.
  */
-export function getClient(): MongoClient {
-  if (!client) {
+export function getClient(): mongoose.mongo.MongoClient {
+  if (
+    mongoose.connection.readyState !== mongoose.ConnectionStates.connected ||
+    !mongoose.connection.db
+  ) {
     throw new Error("MongoClient not initialized. Call connectDB() first.");
   }
-  return client;
+  return mongoose.connection.getClient();
 }
 
 /**
- * Pings the MongoDB Atlas deployment to verify connectivity.
+ * Pings the MongoDB Atlas deployment via the shared Mongoose MongoClient.
  */
 export async function pingDB(): Promise<boolean> {
-  if (!client) {
+  if (
+    mongoose.connection.readyState !== mongoose.ConnectionStates.connected ||
+    !mongoose.connection.db
+  ) {
     return false;
   }
 
   try {
-    await client.db("admin").command({ ping: 1 });
+    await mongoose.connection.getClient().db("admin").command({ ping: 1 });
     return true;
   } catch {
     return false;
@@ -160,19 +174,17 @@ export async function pingDB(): Promise<boolean> {
 }
 
 /**
- * Gracefully closes the MongoDB Atlas connection.
+ * Gracefully closes the centralized Mongoose connection.
  */
 export async function disconnectDB(): Promise<void> {
-  if (!client) {
+  if (mongoose.connection.readyState === mongoose.ConnectionStates.disconnected) {
     return;
   }
 
   try {
-    await client.close();
+    await mongoose.disconnect();
     console.log("Disconnected from MongoDB Atlas");
   } finally {
-    client = null;
-    db = null;
     connectPromise = null;
   }
 }
