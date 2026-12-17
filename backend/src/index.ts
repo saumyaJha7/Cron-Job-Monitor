@@ -12,12 +12,9 @@ const port = Number(process.env.PORT) || 3000;
 async function startServer(): Promise<void> {
   await connectDB();
 
-  const server = Bun.serve({
-    port,
-    fetch: app.fetch,
+  const server = app.listen(port, () => {
+    console.log(`Server listening on http://localhost:${port}`);
   });
-
-  console.log(`Server listening on http://localhost:${server.port}`);
 
   let isShuttingDown = false;
   const shutdown = async (signal: string) => {
@@ -26,7 +23,15 @@ async function startServer(): Promise<void> {
     }
     isShuttingDown = true;
     console.log(`Received ${signal}, shutting down...`);
-    server.stop();
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => {
+        if (error) {
+          reject(error);
+          return;
+        }
+        resolve();
+      });
+    });
     await disconnectDB();
     process.exit(0);
   };
