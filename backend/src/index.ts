@@ -1,5 +1,6 @@
 import dotenv from "dotenv";
 import app from "./app.ts";
+import { initAuth } from "./config/auth.ts";
 import { connectDB, disconnectDB } from "./config/db.ts";
 
 dotenv.config({
@@ -11,6 +12,7 @@ const port = Number(process.env.PORT) || 3000;
 
 async function startServer(): Promise<void> {
   await connectDB();
+  initAuth();
 
   const server = app.listen(port, () => {
     console.log(`Server listening on http://localhost:${port}`);
