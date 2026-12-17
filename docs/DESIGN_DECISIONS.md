@@ -81,6 +81,74 @@ Revisit shared connection management or tune individual connection pools if reso
 
 ---
 
+## Decision: Zod and Mongoose validation
+
+**Chosen approach:** Use Zod at the API boundary and Mongoose at the database model layer.
+
+**Reason:** Clear request contracts, useful validation errors and database-level data constraints.
+
+**Accepted trade-off:** Some validation rules are duplicated and must remain consistent.
+
+---
+
+## Decision: Ownership-scoped database queries
+
+**Chosen approach:** Include the authenticated `userId` directly in monitor database queries.
+
+**Reason:** Combines resource access and authorization in a single database operation and prevents unauthorized monitor access.
+
+**Additional behaviour:** Return `404` for both nonexistent and unauthorized monitors to avoid revealing resource existence.
+
+---
+
+## Decision: Cryptographically secure heartbeat tokens
+
+**Chosen approach:** Generate tokens using `crypto.randomBytes(32)` and enforce uniqueness using a MongoDB unique index.
+
+**Reason:** Simple, secure identification and authorization for external heartbeat requests.
+
+**Known limitation:** Anyone possessing the secret heartbeat URL can submit heartbeats for that monitor. Tokens are stored in retrievable form so owners can access their URLs.
+
+**Future scope:** Token rotation, encrypted secret storage, signed requests and replay protection.
+
+---
+
+## Decision: Configuration updates do not recalculate health
+
+**Chosen approach:** CRUD controllers update configuration only. The monitoring worker handles health evaluation.
+
+**Reason:** Separation of responsibilities and avoidance of duplicated monitoring logic.
+
+**Known limitation:** Status may temporarily become stale after configuration changes.
+
+**Future scope:** Immediate health reevaluation or event-driven monitoring.
+
+---
+
+## Decision: Hard deletion
+
+**Chosen approach:** Permanently delete monitor documents.
+
+**Reason:** Simpler implementation and no current recovery requirement.
+
+**Known limitation:** Accidentally deleted monitors cannot be recovered through the application.
+
+**Future scope:** Soft deletion, recovery, audit history and retention policies.
+
+---
+
+## Decision: Unpaginated monitor listing
+
+**Chosen approach:** Return all monitors belonging to the authenticated user.
+
+**Reason:** Sufficient for the expected small number of monitors per user in our MVP.
+
+**Known limitation:** Large monitor collections may increase response sizes and query costs.
+
+**Future scope:** Pagination, search, filtering and custom sorting.
+
+---
+
 ## Decision: Centralized MongoDB Connection (Superseded)
 
 **Status:** Superseded by [Independent Database Connections](#decision-independent-database-connections)
