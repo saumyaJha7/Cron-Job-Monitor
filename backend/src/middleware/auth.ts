@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { fromNodeHeaders } from "better-auth/node";
-import { getAuth, type AuthSession } from "../config/auth.ts";
+import { auth, type AuthSession } from "../config/auth.ts";
 
 /**
  * Resolves the current Better Auth session from incoming request cookies/headers.
@@ -8,7 +8,7 @@ import { getAuth, type AuthSession } from "../config/auth.ts";
 export async function getRequestSession(
   req: Request,
 ): Promise<AuthSession | null> {
-  return getAuth().api.getSession({
+  return auth.api.getSession({
     headers: fromNodeHeaders(req.headers),
   });
 }

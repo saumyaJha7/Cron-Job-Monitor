@@ -1,7 +1,7 @@
 import dotenv from "dotenv";
-import { createApp } from "./app.ts";
-import { initAuth } from "./config/auth.ts";
-import { connectDB, disconnectDB } from "./config/db.ts";
+import app from "./app.ts";
+import { connectAuthDB, disconnectAuthDB } from "./config/db.ts";
+import { connectMongoose, disconnectMongoose } from "./config/mongoose.ts";
 
 dotenv.config({
   path: new URL("../.env", import.meta.url),
@@ -11,10 +11,8 @@ dotenv.config({
 const port = Number(process.env.PORT) || 3000;
 
 async function startServer(): Promise<void> {
-  await connectDB();
-  initAuth();
+  await Promise.all([connectAuthDB(), connectMongoose()]);
 
-  const app = createApp();
   const server = app.listen(port, () => {
     console.log(`Server listening on http://localhost:${port}`);
   });
@@ -35,7 +33,7 @@ async function startServer(): Promise<void> {
         resolve();
       });
     });
-    await disconnectDB();
+    await Promise.allSettled([disconnectAuthDB(), disconnectMongoose()]);
     process.exit(0);
   };
 
@@ -45,6 +43,6 @@ async function startServer(): Promise<void> {
 
 startServer().catch(async (error) => {
   console.error("Failed to start server:", error);
-  await disconnectDB().catch(() => {});
+  await Promise.allSettled([disconnectAuthDB(), disconnectMongoose()]);
   process.exit(1);
 });
