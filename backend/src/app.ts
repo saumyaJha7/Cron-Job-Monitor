@@ -7,7 +7,10 @@ import { toNodeHandler } from "better-auth/node";
 import { auth } from "./config/auth.ts";
 import { pingAuthDB } from "./config/db.ts";
 import { pingMongoose } from "./config/mongoose.ts";
+import monitorRouter from "./routes/monitor.routes.ts";
 import userRouter from "./routes/user.routes.ts";
+
+const MUTATION_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 function getAllowedOrigins(): Set<string> {
   const origins = new Set<string>();
@@ -29,6 +32,58 @@ function getAllowedOrigins(): Set<string> {
   }
 
   return origins;
+}
+
+function getTrustedMutationOrigins(): Set<string> {
+  const origins = getAllowedOrigins();
+  for (const rawUrl of [
+    process.env.BETTER_AUTH_URL,
+    process.env.PUBLIC_BASE_URL,
+  ]) {
+    if (!rawUrl?.trim()) {
+      continue;
+    }
+    try {
+      origins.add(new URL(rawUrl.trim()).origin);
+    } catch {
+      // Ignore malformed env URLs here; route handlers validate when needed.
+    }
+  }
+  return origins;
+}
+
+function verifyTrustedOrigin(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
+  if (!MUTATION_METHODS.has(req.method)) {
+    next();
+    return;
+  }
+
+  const origin = req.headers.origin;
+  if (origin) {
+    if (!getTrustedMutationOrigins().has(origin)) {
+      res.status(403).json({
+        success: false,
+        message: "Forbidden: untrusted request origin.",
+      });
+      return;
+    }
+    next();
+    return;
+  }
+
+  if (req.headers["sec-fetch-site"] === "cross-site") {
+    res.status(403).json({
+      success: false,
+      message: "Forbidden: cross-site request rejected.",
+    });
+    return;
+  }
+
+  next();
 }
 
 const app = express();
@@ -89,13 +144,31 @@ app.get("/health", async (_req, res) => {
   });
 });
 
+app.use("/api", verifyTrustedOrigin);
 app.use("/api", userRouter);
+app.use("/api/monitor", monitorRouter);
 
 app.use((_req, res) => {
-  res.status(404).json({ error: "Not Found" });
+  res.status(404).json({
+    success: false,
+    message: "Not Found",
+  });
 });
 
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  if (
+    err instanceof SyntaxError &&
+    typeof err === "object" &&
+    "status" in err &&
+    err.status === 400
+  ) {
+    res.status(400).json({
+      success: false,
+      message: "Invalid JSON request body.",
+    });
+    return;
+  }
+
   console.error("Unhandled request error:", err);
 
   if (res.headersSent) {
@@ -115,7 +188,10 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
       ? err.message
       : "Internal Server Error";
 
-  res.status(statusCode).json({ error: message });
+  res.status(statusCode).json({
+    success: false,
+    message,
+  });
 });
 
 export default app;

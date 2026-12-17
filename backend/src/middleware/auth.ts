@@ -26,7 +26,7 @@ export async function requireAuth(
 
     if (!session) {
       res.status(401).json({
-        error: "Unauthorized",
+        success: false,
         message: "Authentication required.",
       });
       return;
