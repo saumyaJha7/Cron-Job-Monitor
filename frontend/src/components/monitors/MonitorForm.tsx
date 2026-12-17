@@ -1,0 +1,239 @@
+import { useEffect, useId } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm, useWatch } from "react-hook-form";
+import {
+  convertIntervalToSeconds,
+  monitorFormSchema,
+  type MonitorFormValues,
+} from "../../schemas/monitor.schema";
+import { INTERVAL_UNIT_OPTIONS } from "../../utils/format";
+import { Button } from "../ui/button";
+import { DialogFooter } from "../ui/dialog";
+import { Input } from "../ui/input";
+import { Label } from "../ui/label";
+
+interface MonitorFormProps {
+  defaultValues: MonitorFormValues;
+  isSubmitting: boolean;
+  serverError: string | null;
+  submitLabel: string;
+  submittingLabel: string;
+  requireChanges?: boolean;
+  onCancel: () => void;
+  onSubmit: (values: MonitorFormValues) => Promise<void>;
+}
+
+const parseNumberInput = (value: unknown): number => {
+  if (value === "" || value === null || value === undefined) {
+    return Number.NaN;
+  }
+  return Number(value);
+};
+
+export function MonitorForm({
+  defaultValues,
+  isSubmitting,
+  serverError,
+  submitLabel,
+  submittingLabel,
+  requireChanges = false,
+  onCancel,
+  onSubmit,
+}: MonitorFormProps) {
+  const formId = useId();
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<MonitorFormValues>({
+    resolver: zodResolver(monitorFormSchema),
+    defaultValues,
+  });
+
+  useEffect(() => {
+    reset(defaultValues);
+  }, [defaultValues, reset]);
+
+  const currentValues = useWatch({ control });
+  const hasNormalizedChanges = (() => {
+    if (!requireChanges) {
+      return true;
+    }
+
+    const currentName = (currentValues.name ?? "").trim();
+    const initialName = defaultValues.name.trim();
+    const currentDesc = (currentValues.desc ?? "").trim();
+    const initialDesc = (defaultValues.desc ?? "").trim();
+    const currentSeconds = convertIntervalToSeconds(
+      currentValues.intervalValue ?? defaultValues.intervalValue,
+      currentValues.intervalUnit ?? defaultValues.intervalUnit,
+    );
+    const initialSeconds = convertIntervalToSeconds(
+      defaultValues.intervalValue,
+      defaultValues.intervalUnit,
+    );
+
+    return (
+      currentName !== initialName ||
+      currentDesc !== initialDesc ||
+      currentSeconds !== initialSeconds ||
+      currentValues.gracePeriod !== defaultValues.gracePeriod
+    );
+  })();
+
+  const nameId = `${formId}-name`;
+  const descId = `${formId}-desc`;
+  const intervalValueId = `${formId}-interval-value`;
+  const intervalUnitId = `${formId}-interval-unit`;
+  const graceId = `${formId}-grace`;
+  const graceHelpId = `${formId}-grace-help`;
+
+  return (
+    <form
+      onSubmit={(event) => void handleSubmit(onSubmit)(event)}
+      className="mt-4 space-y-4"
+      noValidate
+    >
+      {serverError && (
+        <div
+          role="alert"
+          className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+        >
+          {serverError}
+        </div>
+      )}
+
+      <div className="space-y-1.5">
+        <Label htmlFor={nameId}>Monitor name</Label>
+        <Input
+          id={nameId}
+          placeholder="e.g. Database Backup"
+          aria-invalid={Boolean(errors.name)}
+          aria-describedby={errors.name ? `${nameId}-error` : undefined}
+          {...register("name")}
+        />
+        {errors.name && (
+          <p
+            id={`${nameId}-error`}
+            className="text-xs text-destructive"
+            role="alert"
+          >
+            {errors.name.message}
+          </p>
+        )}
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor={descId}>
+          Description{" "}
+          <span className="font-normal text-muted-foreground">(optional)</span>
+        </Label>
+        <textarea
+          id={descId}
+          rows={2}
+          placeholder="Brief description of this scheduled job"
+          aria-invalid={Boolean(errors.desc)}
+          aria-describedby={errors.desc ? `${descId}-error` : undefined}
+          className="flex w-full rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
+          {...register("desc")}
+        />
+        {errors.desc && (
+          <p
+            id={`${descId}-error`}
+            className="text-xs text-destructive"
+            role="alert"
+          >
+            {errors.desc.message}
+          </p>
+        )}
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor={intervalValueId}>Expected interval</Label>
+        <div className="grid grid-cols-[1fr_auto] gap-2">
+          <Input
+            id={intervalValueId}
+            type="number"
+            min={1}
+            step="any"
+            inputMode="decimal"
+            aria-invalid={Boolean(errors.intervalValue)}
+            aria-describedby={
+              errors.intervalValue ? `${intervalValueId}-error` : undefined
+            }
+            {...register("intervalValue", { setValueAs: parseNumberInput })}
+          />
+          <select
+            id={intervalUnitId}
+            aria-label="Interval unit"
+            className="h-9 rounded-md border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
+            {...register("intervalUnit")}
+          >
+            {INTERVAL_UNIT_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        {errors.intervalValue && (
+          <p
+            id={`${intervalValueId}-error`}
+            className="text-xs text-destructive"
+            role="alert"
+          >
+            {errors.intervalValue.message}
+          </p>
+        )}
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor={graceId}>Grace period (seconds)</Label>
+        <Input
+          id={graceId}
+          type="number"
+          min={0}
+          step={1}
+          inputMode="numeric"
+          aria-invalid={Boolean(errors.gracePeriod)}
+          aria-describedby={
+            errors.gracePeriod ? `${graceId}-error ${graceHelpId}` : graceHelpId
+          }
+          {...register("gracePeriod", { setValueAs: parseNumberInput })}
+        />
+        <p id={graceHelpId} className="text-xs text-muted-foreground">
+          Extra buffer time after an expected heartbeat before the monitor is
+          considered down.
+        </p>
+        {errors.gracePeriod && (
+          <p
+            id={`${graceId}-error`}
+            className="text-xs text-destructive"
+            role="alert"
+          >
+            {errors.gracePeriod.message}
+          </p>
+        )}
+      </div>
+
+      <DialogFooter>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={isSubmitting}
+          onClick={onCancel}
+        >
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          disabled={isSubmitting || (requireChanges && !hasNormalizedChanges)}
+        >
+          {isSubmitting ? submittingLabel : submitLabel}
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}

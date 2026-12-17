@@ -1,5 +1,14 @@
 import { useState } from "react";
+import { Activity } from "lucide-react";
 import { signIn } from "../lib/auth-client";
+import { Button } from "./ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "./ui/card";
 
 type Provider = "google" | "github";
 
@@ -18,8 +27,8 @@ export function AuthCard({ initialError = null }: AuthCardProps) {
     try {
       const result = await signIn.social({
         provider,
-        callbackURL: window.location.origin,
-        errorCallbackURL: window.location.origin,
+        callbackURL: `${window.location.origin}/dashboard`,
+        errorCallbackURL: `${window.location.origin}/login`,
       });
 
       if (result?.error) {
@@ -40,51 +49,59 @@ export function AuthCard({ initialError = null }: AuthCardProps) {
   }
 
   return (
-    <section className="card">
-      <div className="card-header">
-        <span className="badge">Auth Test</span>
-        <h1>Sign in to Cron Job Monitor</h1>
-        <p className="subtitle">
-          Test Better Auth session authentication using Google or GitHub OAuth.
-        </p>
-      </div>
+    <main className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
+      <Card className="w-full max-w-md">
+        <CardHeader className="space-y-2 pb-4">
+          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+            <Activity className="h-4 w-4" aria-hidden="true" />
+            <span>Cron Job Monitor</span>
+          </div>
+          <CardTitle className="text-xl">Sign in to your account</CardTitle>
+          <CardDescription>
+            Manage scheduled job monitors and track heartbeat health.
+          </CardDescription>
+        </CardHeader>
 
-      {error && (
-        <div className="alert alert-error" role="alert">
-          {error}
-        </div>
-      )}
+        <CardContent className="space-y-3">
+          {error && (
+            <div
+              role="alert"
+              className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+            >
+              {error}
+            </div>
+          )}
 
-      <div className="button-group">
-        <button
-          type="button"
-          className="oauth-btn"
-          disabled={loadingProvider !== null}
-          onClick={() => void handleSocialSignIn("google")}
-        >
-          <GoogleIcon />
-          <span>
-            {loadingProvider === "google"
-              ? "Redirecting to Google..."
-              : "Continue with Google"}
-          </span>
-        </button>
+          <Button
+            variant="outline"
+            className="w-full"
+            disabled={loadingProvider !== null}
+            onClick={() => void handleSocialSignIn("google")}
+          >
+            <GoogleIcon />
+            <span>
+              {loadingProvider === "google"
+                ? "Redirecting to Google..."
+                : "Continue with Google"}
+            </span>
+          </Button>
 
-        <button
-          type="button"
-          className="oauth-btn"
-          disabled={loadingProvider !== null}
-          onClick={() => void handleSocialSignIn("github")}
-        >
-          <GitHubIcon />
-          <span>
-            {loadingProvider === "github"
-              ? "Redirecting to GitHub..."
-              : "Continue with GitHub"}
-          </span>
-        </button>
-      </div>
-    </section>
+          <Button
+            variant="outline"
+            className="w-full"
+            disabled={loadingProvider !== null}
+            onClick={() => void handleSocialSignIn("github")}
+          >
+            <GitHubIcon />
+            <span>
+              {loadingProvider === "github"
+                ? "Redirecting to GitHub..."
+                : "Continue with GitHub"}
+            </span>
+          </Button>
+        </CardContent>
+      </Card>
+    </main>
   );
 }
 

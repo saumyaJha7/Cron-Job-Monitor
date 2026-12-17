@@ -1,0 +1,53 @@
+export type MonitorStatus = "pending" | "healthy" | "down";
+
+export interface Monitor {
+  _id: string;
+  name: string;
+  desc?: string;
+  interval: number;
+  gracePeriod: number;
+  status: MonitorStatus;
+  lastPingedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MonitorDetails extends Monitor {
+  heartbeatUrl: string;
+}
+
+export interface CreateMonitorInput {
+  name: string;
+  desc?: string;
+  interval: number;
+  gracePeriod?: number;
+}
+
+export type UpdateMonitorInput = Partial<CreateMonitorInput>;
+
+export interface MonitorListResponse {
+  success: true;
+  data: Monitor[];
+}
+
+export interface MonitorMutationResponse {
+  success: true;
+  message: string;
+  data: Monitor;
+}
+
+export interface MonitorCreateResponse {
+  success: true;
+  message: string;
+  data: MonitorDetails;
+}
+
+export interface MonitorDetailsResponse {
+  success: true;
+  data: MonitorDetails;
+}
+
+export interface MonitorDeleteResponse {
+  success: true;
+  message: string;
+}
