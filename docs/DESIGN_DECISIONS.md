@@ -45,6 +45,42 @@ Revisit shared connection management or tune individual connection pools if reso
 
 ---
 
+## Decision: Fixed interval-based monitoring
+
+**Chosen approach:** Store the expected heartbeat interval and grace period as integer values in seconds.
+
+**Reason:** Simple configuration, validation and deadline calculations.
+
+**Known limitations:** Does not support complex calendar-based schedules, cron expressions or timezone-specific execution schedules.
+
+**Future scope:** Support cron expressions, timezones and calendar-based scheduling.
+
+---
+
+## Decision: Persist monitor status
+
+**Chosen approach:** Store the current status in MongoDB.
+
+**Reason:** Simplifies dashboard queries, state transitions and notification handling.
+
+**Known limitations:** Status may temporarily become stale between monitoring worker scans or when the monitoring worker is unavailable.
+
+**Future scope:** More reliable monitoring workers and improved state consistency.
+
+---
+
+## Decision: Secret token-based heartbeat identification
+
+**Chosen approach:** Associate each monitor with a unique secret token.
+
+**Reason:** External cron jobs can send heartbeats without requiring an authenticated user session.
+
+**Known limitations:** Anyone possessing the secret token can submit heartbeats for the associated monitor. A heartbeat alone does not independently prove that the external job executed successfully.
+
+**Future scope:** Token rotation, signed heartbeat requests and replay protection.
+
+---
+
 ## Decision: Centralized MongoDB Connection (Superseded)
 
 **Status:** Superseded by [Independent Database Connections](#decision-independent-database-connections)
