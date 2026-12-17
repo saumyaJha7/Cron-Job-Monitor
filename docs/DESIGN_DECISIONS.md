@@ -149,6 +149,82 @@ Revisit shared connection management or tune individual connection pools if reso
 
 ---
 
+## Decision: TanStack Query for server state
+
+**Chosen approach:** Use TanStack Query for monitor fetching, caching and mutations.
+
+**Reason:** Avoid manually managing loading, error, caching and synchronization logic across components.
+
+**Trade-off:** Additional dependency and query lifecycle concepts.
+
+---
+
+## Decision: Query invalidation instead of optimistic updates
+
+**Chosen approach:** Invalidate affected queries after successful mutations.
+
+**Reason:** Simpler implementation and consistency with the actual backend state.
+
+**Known limitation:** Additional network requests and potentially slower perceived updates.
+
+**Future scope:** Optimistic updates where beneficial.
+
+---
+
+## Decision: React Hook Form and Zod
+
+**Chosen approach:** Use React Hook Form for form state and Zod for frontend validation.
+
+**Reason:** Declarative validation, reusable form components and maintainable form logic.
+
+**Trade-off:** Frontend and backend validation rules must remain consistent.
+
+---
+
+## Decision: Responsive table and card layouts
+
+**Chosen approach:** Display a monitor table on desktop and monitor cards on mobile.
+
+**Reason:** Tables provide better information density on larger screens, while cards provide better readability on smaller screens.
+
+**Trade-off:** Two presentation components must be maintained.
+
+---
+
+## Decision: Dialog-based CRUD operations
+
+**Chosen approach:** Use dialogs for create, edit and delete operations.
+
+**Reason:** Avoid unnecessary page navigation for simple CRUD operations.
+
+**Known limitation:** Dialogs may become unsuitable if forms grow significantly more complex.
+
+---
+
+## Decision: Frontend-derived summary counts
+
+**Chosen approach:** Calculate summary counts from the existing monitor list response.
+
+**Reason:** Avoid unnecessary API endpoints and additional database queries.
+
+**Known limitation:** This assumes the complete monitor list is available.
+
+**Future scope:** Server-side aggregation when pagination is introduced.
+
+---
+
+## Decision: Backend-owned monitor status
+
+**Chosen approach:** Display monitor status exactly as returned by the backend.
+
+**Reason:** Avoid duplicating monitoring business logic across the frontend and backend.
+
+**Known limitation:** The UI may temporarily display stale status until data is refreshed.
+
+**Future scope:** Polling or real-time updates after the monitoring engine is implemented.
+
+---
+
 ## Decision: Centralized MongoDB Connection (Superseded)
 
 **Status:** Superseded by [Independent Database Connections](#decision-independent-database-connections)
