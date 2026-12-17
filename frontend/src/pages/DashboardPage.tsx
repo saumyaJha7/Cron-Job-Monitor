@@ -60,10 +60,20 @@ export function DashboardPage() {
           <h2 className="text-base font-semibold text-foreground">
             Your Monitors
           </h2>
-          <Button onClick={() => setCreateOpen(true)}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>Create Monitor</span>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              disabled={isFetching}
+              onClick={() => void refetch()}
+            >
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              <span>{isFetching ? "Refreshing..." : "Refresh"}</span>
+            </Button>
+            <Button onClick={() => setCreateOpen(true)}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>Create Monitor</span>
+            </Button>
+          </div>
         </div>
 
         {isLoading ? (

@@ -7,6 +7,7 @@ import { toNodeHandler } from "better-auth/node";
 import { auth } from "./config/auth.ts";
 import { pingAuthDB } from "./config/db.ts";
 import { pingMongoose } from "./config/mongoose.ts";
+import heartbeatRouter from "./routes/heartbeat.routes.ts";
 import monitorRouter from "./routes/monitor.routes.ts";
 import userRouter from "./routes/user.routes.ts";
 
@@ -143,6 +144,9 @@ app.get("/health", async (_req, res) => {
     },
   });
 });
+
+// External heartbeat ingestion does not use session cookies or browser Origin headers.
+app.use("/api/heartbeat", heartbeatRouter);
 
 app.use("/api", verifyTrustedOrigin);
 app.use("/api", userRouter);

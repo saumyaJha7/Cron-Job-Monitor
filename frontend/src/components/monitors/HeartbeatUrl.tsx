@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
 import { Check, Copy, Lock } from "lucide-react";
+import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { Button } from "../ui/button";
 
 interface HeartbeatUrlProps {
@@ -7,32 +7,7 @@ interface HeartbeatUrlProps {
 }
 
 export function HeartbeatUrl({ url }: HeartbeatUrlProps) {
-  const [copied, setCopied] = useState(false);
-  const [copyError, setCopyError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!copied) {
-      return;
-    }
-    const timer = window.setTimeout(() => setCopied(false), 2000);
-    return () => window.clearTimeout(timer);
-  }, [copied]);
-
-  async function handleCopy() {
-    setCopyError(null);
-
-    if (!navigator.clipboard?.writeText) {
-      setCopyError("Clipboard access is unavailable in this browser context.");
-      return;
-    }
-
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-    } catch {
-      setCopyError("Failed to copy URL. Please select and copy it manually.");
-    }
-  }
+  const { copied, copyError, copy } = useCopyToClipboard();
 
   return (
     <div className="space-y-2.5">
@@ -42,13 +17,16 @@ export function HeartbeatUrl({ url }: HeartbeatUrlProps) {
         </div>
         <Button
           variant="outline"
-          onClick={() => void handleCopy()}
+          onClick={() => void copy(url)}
           aria-label="Copy heartbeat URL"
           className="shrink-0"
         >
           {copied ? (
             <>
-              <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              <Check
+                className="h-4 w-4 text-emerald-600 dark:text-emerald-400"
+                aria-hidden="true"
+              />
               <span>Copied</span>
             </>
           ) : (
@@ -69,8 +47,8 @@ export function HeartbeatUrl({ url }: HeartbeatUrlProps) {
       <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
         <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>
-          Keep this URL private. Anyone possessing it will be able to submit
-          heartbeats for this monitor once ingestion is enabled.
+          Keep this URL private. Anyone possessing it can submit heartbeats for
+          this monitor.
         </span>
       </p>
     </div>

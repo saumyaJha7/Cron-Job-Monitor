@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   AlertCircle,
   ArrowLeft,
-  Info,
+  Check,
+  Copy,
   Pencil,
   RefreshCw,
   Trash2,
@@ -23,6 +24,7 @@ import {
   CardTitle,
 } from "../components/ui/card";
 import { Skeleton } from "../components/ui/skeleton";
+import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { useMonitor } from "../hooks/useMonitors";
 import {
   formatDuration,
@@ -38,6 +40,11 @@ export function MonitorDetailsPage() {
 
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const {
+    copied: curlCopied,
+    copyError: curlCopyError,
+    copy: copyCurl,
+  } = useCopyToClipboard();
 
   const isNotFound =
     error instanceof ApiError &&
@@ -134,6 +141,14 @@ export function MonitorDetailsPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <Button
+                  variant="outline"
+                  disabled={isFetching}
+                  onClick={() => void refetch()}
+                >
+                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                  <span>{isFetching ? "Refreshing..." : "Refresh"}</span>
+                </Button>
                 <Button variant="outline" onClick={() => setEditOpen(true)}>
                   <Pencil className="h-4 w-4" aria-hidden="true" />
                   <span>Edit Monitor</span>
@@ -211,22 +226,68 @@ export function MonitorDetailsPage() {
 
             <Card>
               <CardHeader>
-                <CardTitle>Integration</CardTitle>
+                <CardTitle>Integrate your cron job</CardTitle>
                 <CardDescription>
-                  Send a heartbeat after your scheduled job completes.
+                  Send a POST request to your heartbeat URL after your scheduled
+                  job completes successfully.
                 </CardDescription>
               </CardHeader>
-              <CardContent>
-                <div className="flex items-start gap-2.5 rounded-md border border-border bg-muted/50 px-3.5 py-3 text-sm text-muted-foreground">
-                  <Info
-                    className="mt-0.5 h-4 w-4 shrink-0 text-foreground"
-                    aria-hidden="true"
-                  />
-                  <span>
-                    Heartbeat ingestion is not available yet. The heartbeat API
-                    contract and integration commands will be enabled in a later
-                    phase.
-                  </span>
+              <CardContent className="space-y-4">
+                <div className="space-y-2">
+                  <p className="text-xs font-medium text-foreground">
+                    Basic cURL command
+                  </p>
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+                    <pre className="min-w-0 flex-1 rounded-md border border-border bg-muted/60 px-3 py-2 font-mono text-xs text-foreground whitespace-pre-wrap break-all select-all">
+                      {`curl -fsS -X POST "${monitor.heartbeatUrl}"`}
+                    </pre>
+                    <Button
+                      variant="outline"
+                      onClick={() =>
+                        void copyCurl(
+                          `curl -fsS -X POST "${monitor.heartbeatUrl}"`,
+                        )
+                      }
+                      aria-label="Copy cURL command"
+                      className="shrink-0"
+                    >
+                      {curlCopied ? (
+                        <>
+                          <Check
+                            className="h-4 w-4 text-emerald-600 dark:text-emerald-400"
+                            aria-hidden="true"
+                          />
+                          <span>Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-4 w-4" aria-hidden="true" />
+                          <span>Copy</span>
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                  {curlCopyError && (
+                    <p className="text-xs text-destructive" role="alert">
+                      {curlCopyError}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-2 border-t border-border pt-4">
+                  <p className="text-xs font-medium text-foreground">
+                    Example with an existing job script
+                  </p>
+                  <pre className="min-w-0 rounded-md border border-border bg-muted/60 px-3 py-2 font-mono text-xs text-foreground whitespace-pre-wrap break-all select-all">
+                    {`./backup.sh && curl -fsS -X POST "${monitor.heartbeatUrl}"`}
+                  </pre>
+                  <p className="text-xs text-muted-foreground">
+                    Here <code className="font-mono">backup.sh</code> is an
+                    example placeholder script. The{" "}
+                    <code className="font-mono">&amp;&amp;</code> operator
+                    ensures the heartbeat is sent only if the preceding command
+                    exits successfully.
+                  </p>
                 </div>
               </CardContent>
             </Card>

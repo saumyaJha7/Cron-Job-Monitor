@@ -2,6 +2,11 @@ import dotenv from "dotenv";
 import app from "./app.ts";
 import { connectAuthDB, disconnectAuthDB } from "./config/db.ts";
 import { connectMongoose, disconnectMongoose } from "./config/mongoose.ts";
+import {
+  getMonitorCheckIntervalMs,
+  startMonitorWorker,
+  stopMonitorWorker,
+} from "./workers/monitor.worker.ts";
 
 dotenv.config({
   path: new URL("../.env", import.meta.url),
@@ -9,13 +14,17 @@ dotenv.config({
 });
 
 const port = Number(process.env.PORT) || 3000;
+const SHUTDOWN_TIMEOUT_MS = 10_000;
 
 async function startServer(): Promise<void> {
+  getMonitorCheckIntervalMs();
   await Promise.all([connectAuthDB(), connectMongoose()]);
 
   const server = app.listen(port, () => {
     console.log(`Server listening on http://localhost:${port}`);
   });
+
+  startMonitorWorker();
 
   let isShuttingDown = false;
   const shutdown = async (signal: string) => {
@@ -24,7 +33,14 @@ async function startServer(): Promise<void> {
     }
     isShuttingDown = true;
     console.log(`Received ${signal}, shutting down...`);
-    await new Promise<void>((resolve, reject) => {
+
+    const forceTimer = setTimeout(() => {
+      console.error("Graceful shutdown timed out; forcing exit.");
+      process.exit(1);
+    }, SHUTDOWN_TIMEOUT_MS);
+    forceTimer.unref();
+
+    const closeHttpServer = new Promise<void>((resolve, reject) => {
       server.close((error) => {
         if (error) {
           reject(error);
@@ -33,16 +49,23 @@ async function startServer(): Promise<void> {
         resolve();
       });
     });
+
+    await Promise.allSettled([stopMonitorWorker(), closeHttpServer]);
     await Promise.allSettled([disconnectAuthDB(), disconnectMongoose()]);
+    clearTimeout(forceTimer);
     process.exit(0);
   };
 
-  process.on("SIGINT", () => void shutdown("SIGINT"));
-  process.on("SIGTERM", () => void shutdown("SIGTERM"));
+  process.once("SIGINT", () => void shutdown("SIGINT"));
+  process.once("SIGTERM", () => void shutdown("SIGTERM"));
 }
 
 startServer().catch(async (error) => {
   console.error("Failed to start server:", error);
-  await Promise.allSettled([disconnectAuthDB(), disconnectMongoose()]);
+  await Promise.allSettled([
+    stopMonitorWorker(),
+    disconnectAuthDB(),
+    disconnectMongoose(),
+  ]);
   process.exit(1);
 });
