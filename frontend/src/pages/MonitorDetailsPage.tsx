@@ -25,7 +25,8 @@ import {
 } from "../components/ui/card";
 import { Skeleton } from "../components/ui/skeleton";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
-import { useMonitor } from "../hooks/useMonitors";
+import { RecentHeartbeats } from "../components/monitors/RecentHeartbeats";
+import { useHeartbeatHistory, useMonitor } from "../hooks/useMonitors";
 import {
   formatDuration,
   formatExactTimestamp,
@@ -37,6 +38,8 @@ export function MonitorDetailsPage() {
   const navigate = useNavigate();
   const { data: monitor, isLoading, isError, error, refetch, isFetching } =
     useMonitor(id);
+  const history = useHeartbeatHistory(id);
+  const refreshing = isFetching || history.isFetching;
 
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -143,11 +146,11 @@ export function MonitorDetailsPage() {
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <Button
                   variant="outline"
-                  disabled={isFetching}
-                  onClick={() => void refetch()}
+                  disabled={refreshing}
+                  onClick={() => void Promise.all([refetch(), history.refetch()])}
                 >
                   <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                  <span>{isFetching ? "Refreshing..." : "Refresh"}</span>
+                  <span>{refreshing ? "Refreshing..." : "Refresh"}</span>
                 </Button>
                 <Button variant="outline" onClick={() => setEditOpen(true)}>
                   <Pencil className="h-4 w-4" aria-hidden="true" />
@@ -291,6 +294,8 @@ export function MonitorDetailsPage() {
                 </div>
               </CardContent>
             </Card>
+
+            <RecentHeartbeats history={history} />
 
             <EditMonitorDialog
               monitor={monitor}

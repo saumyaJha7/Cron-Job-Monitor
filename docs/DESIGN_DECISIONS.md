@@ -395,6 +395,44 @@ Revisit shared connection management or tune individual connection pools if reso
 
 ---
 
+## Decision: Separate heartbeat and incident collections
+
+Heartbeats mark instants. Incidents span downtime periods and can gain a resolution time. A shared collection with an `isIncident` flag or `type` field would mix schemas. A unified append-only event log would require reconstructing periods from transitions. Separate collections let each workload evolve its own schema, indexes and retention as volumes and access patterns differ. Incident storage is deferred. A future activity timeline would need to merge both sources.
+
+## Decision: Store only the monitor reference
+
+Copying `userId` onto every receipt would save a lookup but duplicate ownership and risk stale permissions. Store `monitorId` and check the monitor against the session user before reading events. This additional lookup also blocks access to orphaned records. Revisit denormalization only if measurements justify maintaining ownership copies.
+
+## Decision: Disable heartbeat timestamps
+
+Immutable events need one server time. Use the monitor update's timestamp as `receivedAt` and disable Mongoose timestamps to avoid redundant `createdAt` and `updatedAt` fields. This saves space but leaves no separate persistence time. Add latency metrics if write delays become important.
+
+## Decision: Index by monitor and descending receipt time
+
+Separate indexes might require sorting every matching receipt. With `{ monitorId: 1, receivedAt: -1 }`, equality on the first key locates one monitor's entries in descending time order. The leading prefix supports monitor-only deletion queries, making a standalone `monitorId` index redundant. The compound index costs storage and work per insert. Review query plans if future filters change access patterns.
+
+## Decision: Expire heartbeats after 30 days
+
+Indefinite retention allows unbounded growth and a custom cleanup worker adds scheduling and failure handling. MongoDB TTL requires a single-field index, so `{ receivedAt: 1 }` with `expireAfterSeconds: 2592000` is separate from the compound read index. Expiration runs asynchronously and records may remain past the cutoff. Older data is lost after removal. Future reporting could retain daily aggregates before expiration.
+
+## Decision: Explicit cascade deletion
+
+MongoDB references do not cascade deletes. Relying only on TTL would keep unneeded data for weeks. After an owner-scoped deletion succeeds, explicitly delete that monitor's receipts. Transactions add coordination overhead for secondary data. Log cleanup failures and preserve deletion success. Partial failure or a concurrent insert after cleanup can leave temporary orphans until TTL removes them. Coordinate ingestion and deletion transactionally if immediate erasure becomes necessary.
+
+## Decision: Update monitor state before recording history
+
+Writing history first could record a signal whose monitor update fails or let a history outage prevent recovery. A transaction could also make health depend on history availability. Apply the atomic monitor update first and attempt one insert. Return 200 even if insertion fails because the monitor already accepted the heartbeat. This permits gaps and adds insert latency. If completeness becomes essential, evaluate transactions or durable event processing.
+
+## Decision: Return the latest 50 heartbeats
+
+Fetching all retained signals would make payload size and rendering cost depend on job frequency. The latest 50 show recent cadence and repeated signals with a bounded response. Older retained events are inaccessible from this view. Defer pagination until users need deeper investigation and consider aggregates for historical analytics.
+
+## Decision: Label signals as received
+
+A valid signal can arrive before a job finishes or from another holder of the URL. Calling it “Successful” would imply independent verification. “Received” describes what the server observed and leaves job outcome unknown. A future protocol could report explicit run outcomes separately.
+
+---
+
 ## Known Limitations (Accepted MVP Scope)
 
 - Monitoring stops when the backend is offline.
@@ -404,7 +442,7 @@ Revisit shared connection management or tune individual connection pools if reso
 - The computed deadline expression does not directly benefit from a conventional deadline index.
 - Multiple backend replicas would execute redundant scans.
 - A long outage followed by a recovery heartbeat before the next successful scan may not be recorded as downtime.
-- Historical heartbeat and incident data are not stored yet.
+- Heartbeat history is best-effort with 30-day retention. Incident storage is deferred.
 - No notifications are sent.
 - The frontend requires refetching to display current status.
 - Graceful shutdown uses a `10000ms` forced-exit fallback (`process.exit(1)`) if active HTTP requests or database operations hang past the deadline.

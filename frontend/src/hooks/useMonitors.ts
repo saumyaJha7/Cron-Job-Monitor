@@ -6,6 +6,7 @@ import {
 import {
   createMonitor,
   deleteMonitor,
+  getHeartbeatHistory,
   getMonitorById,
   getMonitors,
   updateMonitor,
@@ -19,6 +20,7 @@ import type {
 export const monitorKeys = {
   all: ["monitors"] as const,
   detail: (id: string) => ["monitors", id] as const,
+  heartbeats: (id: string) => ["monitors", id, "heartbeats"] as const,
 };
 
 export function useMonitors() {
@@ -37,6 +39,16 @@ export function useMonitor(id: string | undefined) {
   return useQuery({
     queryKey: monitorKeys.detail(id ?? ""),
     queryFn: () => getMonitorById(id!),
+    enabled: Boolean(session?.user && id),
+  });
+}
+
+export function useHeartbeatHistory(id: string | undefined) {
+  const { data: session } = useSession();
+
+  return useQuery({
+    queryKey: monitorKeys.heartbeats(id ?? ""),
+    queryFn: () => getHeartbeatHistory(id!),
     enabled: Boolean(session?.user && id),
   });
 }

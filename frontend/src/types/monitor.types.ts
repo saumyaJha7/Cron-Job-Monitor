@@ -25,6 +25,16 @@ export interface CreateMonitorInput {
 
 export type UpdateMonitorInput = Partial<CreateMonitorInput>;
 
+export interface Heartbeat {
+  _id: string;
+  receivedAt: string;
+}
+
+export interface HeartbeatHistoryResponse {
+  success: true;
+  data: Heartbeat[];
+}
+
 export interface MonitorListResponse {
   success: true;
   data: Monitor[];

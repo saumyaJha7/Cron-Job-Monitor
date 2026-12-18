@@ -1,11 +1,8 @@
 import type { Request, Response } from "express";
+import { Heartbeat } from "../models/heartbeat.model.ts";
 import { Monitor } from "../models/monitor.model.ts";
 
 const SECRET_TOKEN_REGEX = /^[a-f0-9]{64}$/;
-
-function redactTokens(message: string): string {
-  return message.replace(/\b[a-f0-9]{64}\b/gi, "[REDACTED]");
-}
 
 export async function recordHeartbeat(
   req: Request,
@@ -49,16 +46,18 @@ export async function recordHeartbeat(
       return;
     }
 
+    try {
+      await Heartbeat.create({ monitorId: monitor._id, receivedAt: currentTime });
+    } catch {
+      console.error("Failed to save heartbeat history.");
+    }
+
     res.status(200).json({
       success: true,
       message: "Heartbeat recorded successfully",
     });
-  } catch (error) {
-    const safeError =
-      error instanceof Error
-        ? `${error.name}: ${redactTokens(error.message)}`
-        : "Unknown error";
-    console.error("Heartbeat ingestion failure:", safeError);
+  } catch {
+    console.error("Heartbeat ingestion failed.");
 
     res.status(500).json({
       success: false,

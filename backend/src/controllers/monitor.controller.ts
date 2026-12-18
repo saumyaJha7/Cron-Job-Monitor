@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { z } from "zod";
+import { Heartbeat } from "../models/heartbeat.model.ts";
 import { Monitor, type MonitorAttributes } from "../models/monitor.model.ts";
 import { generateSecretToken } from "../utils/token.ts";
 import {
@@ -246,6 +247,42 @@ export async function getMonitorById(
   }
 }
 
+export async function getHeartbeatHistory(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const userId = getAuthenticatedUserId(req);
+    if (!userId) {
+      res.status(401).json({ success: false, message: "Authentication required." });
+      return;
+    }
+
+    const monitorId = getMonitorIdParam(req);
+    if (!isValidMonitorId(monitorId)) {
+      sendInvalidIdError(res);
+      return;
+    }
+
+    if (!(await Monitor.exists({ _id: monitorId, userId }))) {
+      sendNotFoundError(res);
+      return;
+    }
+
+    const heartbeats = await Heartbeat.find({ monitorId })
+      .sort({ receivedAt: -1 })
+      .limit(50)
+      .select("_id receivedAt")
+      .lean();
+
+    res.setHeader("Cache-Control", "no-store");
+    res.status(200).json({ success: true, data: heartbeats });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function updateMonitor(
   req: Request,
   res: Response,
@@ -331,6 +368,12 @@ export async function deleteMonitor(
     if (!monitor) {
       sendNotFoundError(res);
       return;
+    }
+
+    try {
+      await Heartbeat.deleteMany({ monitorId: monitor._id });
+    } catch {
+      console.error("Failed to delete heartbeat history.");
     }
 
     res.status(200).json({

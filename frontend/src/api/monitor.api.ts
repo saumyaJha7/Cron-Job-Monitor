@@ -1,6 +1,8 @@
 import { API_BASE_URL } from "../lib/auth-client";
 import type {
   CreateMonitorInput,
+  Heartbeat,
+  HeartbeatHistoryResponse,
   Monitor,
   MonitorCreateResponse,
   MonitorDeleteResponse,
@@ -127,6 +129,13 @@ export async function getMonitors(): Promise<Monitor[]> {
 export async function getMonitorById(id: string): Promise<MonitorDetails> {
   const res = await requestJson<MonitorDetailsResponse>(
     `/api/monitor/${encodeURIComponent(id)}`,
+  );
+  return res.data;
+}
+
+export async function getHeartbeatHistory(id: string): Promise<Heartbeat[]> {
+  const res = await requestJson<HeartbeatHistoryResponse>(
+    `/api/monitor/${encodeURIComponent(id)}/heartbeats`,
   );
   return res.data;
 }
