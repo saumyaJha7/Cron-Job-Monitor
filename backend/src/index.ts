@@ -1,5 +1,6 @@
 import dotenv from "dotenv";
 import app from "./app.ts";
+import { Incident } from "./models/incident.model.ts";
 import { connectAuthDB, disconnectAuthDB } from "./config/db.ts";
 import { connectMongoose, disconnectMongoose } from "./config/mongoose.ts";
 import {
@@ -19,6 +20,8 @@ const SHUTDOWN_TIMEOUT_MS = 10_000;
 async function startServer(): Promise<void> {
   getMonitorCheckIntervalMs();
   await Promise.all([connectAuthDB(), connectMongoose()]);
+  // Wait for both indexes before accepting transitions.
+  await Incident.init();
 
   const server = app.listen(port, () => {
     console.log(`Server listening on http://localhost:${port}`);

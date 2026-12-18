@@ -1,0 +1,9 @@
+# Cron Job Monitor guide
+
+1. Follow a signal through [the architecture](ARCHITECTURE.md).
+2. Work through [incident history](features/incident-history.md) and its race timelines.
+3. Use [the decision index](DESIGN_DECISIONS.md) to compare alternatives. Start with ADR-003 through ADR-006 for an interview.
+4. Reproduce the checks in [testing](TESTING.md).
+5. Review [limits and future work](KNOWN_LIMITATIONS.md) before changing deployment topology.
+
+[Existing assistance records](CODE0_USAGE.md) are separate from this implementation. Codex assisted with the incident feature. For independent Code0 review, ask it to trace a rejected lock operation or critique stale incident repair and record only work actually performed.

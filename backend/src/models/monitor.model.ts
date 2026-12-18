@@ -47,6 +47,11 @@ const monitorSchema = new Schema(
       unique: true,
     },
 
+    statusChangedAt: {
+      type: Date,
+      default: null,
+    },
+
     lastPingedAt: {
       type: Date,
       default: null,

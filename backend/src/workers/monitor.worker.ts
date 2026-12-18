@@ -1,3 +1,6 @@
+import { Incident } from "../models/incident.model.ts";
+import { withMonitorLock } from "../utils/monitor-lock.ts";
+import { recordDowntime, tryReconcileIncident } from "../services/incident.service.ts";
 import { Monitor } from "../models/monitor.model.ts";
 
 const DEFAULT_MONITOR_CHECK_INTERVAL_MS = 10_000;
@@ -44,51 +47,62 @@ export function getMonitorCheckIntervalMs(): number {
   return parsed;
 }
 
-/**
- * Evaluates overdue healthy monitors directly in MongoDB and transitions them to "down".
- */
-export async function checkMonitors(currentTime: Date = new Date()) {
-  const result = await Monitor.updateMany(
-    {
-      status: "healthy",
-      lastPingedAt: {
-        $ne: null,
-      },
-      $expr: {
-        $gt: [
-          currentTime,
-          {
-            $add: [
-              "$lastPingedAt",
-              {
-                $multiply: [
-                  {
-                    $add: ["$interval", "$gracePeriod"],
-                  },
-                  1000,
-                ],
-              },
-            ],
-          },
-        ],
-      },
+function overdue(now: Date) {
+  return {
+    status: "healthy" as const,
+    lastPingedAt: { $ne: null },
+    $expr: {
+      $gt: [
+        now,
+        { $add: [
+          "$lastPingedAt",
+          { $multiply: [{ $add: ["$interval", "$gracePeriod"] }, 1000] },
+        ] },
+      ],
     },
-    {
-      $set: {
-        status: "down",
-      },
-    },
+  };
+}
+
+async function detectDowntime(id: string) {
+  const monitor = await Monitor.findOne({ _id: id, ...overdue(new Date()) })
+    .select("status statusChangedAt").lean();
+  if (!monitor) return;
+
+  await tryReconcileIncident(monitor);
+  const detectedAt = new Date();
+  const result = await Monitor.updateOne(
+    { _id: id, ...overdue(detectedAt) },
+    { $set: { status: "down", statusChangedAt: detectedAt } },
   );
+  if (result.modifiedCount) await recordDowntime(monitor._id, detectedAt);
+}
 
-  if (result.modifiedCount > 0) {
-    console.log(
-      `[MonitorWorker] Marked ${result.modifiedCount} ${
-        result.modifiedCount === 1 ? "monitor" : "monitors"
-      } as down`,
-    );
+async function repairHistory(id: string) {
+  const monitor = await Monitor.findById(id).select("status statusChangedAt").lean();
+  if (monitor) await tryReconcileIncident(monitor);
+}
+
+async function processCandidates(ids: Iterable<string>, operation: (id: string) => Promise<void>) {
+  for (const id of ids) {
+    try {
+      await withMonitorLock(id, () => operation(id));
+    } catch {
+      console.error("[MonitorWorker] Monitor processing failed.");
+    }
   }
+}
 
-  return result;
+export async function checkMonitors(currentTime: Date = new Date()) {
+  const candidates = await Monitor.find(overdue(currentTime)).select("_id").lean();
+  await processCandidates(candidates.map(({ _id }) => String(_id)), detectDowntime);
+
+  const [down, open] = await Promise.all([
+    Monitor.find({ status: "down" }).select("_id").lean(),
+    Incident.find({ resolvedAt: null }).select("monitorId -_id").lean(),
+  ]);
+  const ids = new Set(down.map(({ _id }) => String(_id)));
+  for (const { monitorId } of open) ids.add(String(monitorId));
+  await processCandidates(ids, repairHistory);
 }
 
 async function runScanCycle(delayMs: number): Promise<void> {

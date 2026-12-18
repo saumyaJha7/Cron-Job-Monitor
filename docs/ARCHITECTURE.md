@@ -1,0 +1,39 @@
+# Architecture
+
+One Express process serves the API and schedules the monitoring worker. React renders the dashboard and details page. TanStack Query owns server data. Browser clients request recent rows on demand.
+
+```mermaid
+flowchart LR
+  UI[React] -->|session cookie| API[Express]
+  API --> Auth[Better Auth]
+  Auth -->|native client| DB[(MongoDB)]
+  Job[External job] -->|token POST| API
+  API -->|monitor writes| Lock[Per-monitor queue]
+  Worker[Recursive scan] --> Lock
+  Lock --> State[Monitor and history services]
+  State -->|Mongoose| DB
+  API -->|owner-scoped reads| DB
+```
+
+## Identity and ownership
+
+Better Auth handles Google and GitHub callbacks before Express parses JSON. Its native client stores accounts and sessions separately from the Mongoose connection. Protected routers resolve the cookie through requireAuth. The authenticated ID scopes the parent lookup. Zod restricts edits to name, description, interval and grace period. A heartbeat uses possession of the token, without a browser session. Keep that URL out of logs.
+
+## Relationships and transitions
+
+One user owns many monitors. Each Monitor has zero or more Heartbeats and Incidents linked by monitorId. MongoDB references provide neither ownership enforcement nor cascading deletes. Only the monitor stores current health. History reads select public fields after verifying the owner.
+
+```mermaid
+stateDiagram-v2
+  [*] --> pending
+  pending --> healthy: First receipt
+  healthy --> healthy: Repeated receipt
+  healthy --> down: Worker detects timeout and opens incident
+  down --> healthy: Recovery closes incident
+```
+
+POST captures server time, locates the ID, takes the lock and revalidates the token. It repairs inconsistent history, advances lastPingedAt using a maximum, resolves on recovery and attempts receipt storage. Status changes and their timestamps share one document update.
+
+Startup waits for both connections and incident index initialization. The immediate worker scan selects overdue IDs, rechecks under the same lock and opens incidents after successful transitions. Phase two rechecks the union of down monitors and open incident references. The next timeout starts after completion. Shutdown cancels the next scan and waits for active work before closing clients, subject to the existing ten-second forced exit.
+
+See the [incident walkthrough](features/incident-history.md) for ordering and failure examples.

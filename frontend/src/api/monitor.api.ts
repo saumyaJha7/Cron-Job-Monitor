@@ -3,6 +3,8 @@ import type {
   CreateMonitorInput,
   Heartbeat,
   HeartbeatHistoryResponse,
+  Incident,
+  IncidentHistoryResponse,
   Monitor,
   MonitorCreateResponse,
   MonitorDeleteResponse,
@@ -161,4 +163,11 @@ export async function deleteMonitor(id: string): Promise<MonitorDeleteResponse> 
       method: "DELETE",
     },
   );
+}
+
+export async function getIncidentHistory(id: string): Promise<Incident[]> {
+  const res = await requestJson<IncidentHistoryResponse>(
+    `/api/monitor/${encodeURIComponent(id)}/incidents`,
+  );
+  return res.data;
 }

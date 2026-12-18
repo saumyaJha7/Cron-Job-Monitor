@@ -61,3 +61,14 @@ export interface MonitorDeleteResponse {
   success: true;
   message: string;
 }
+
+export interface Incident {
+  _id: string;
+  startedAt: string;
+  resolvedAt: string | null;
+}
+
+export interface IncidentHistoryResponse {
+  success: true;
+  data: Incident[];
+}

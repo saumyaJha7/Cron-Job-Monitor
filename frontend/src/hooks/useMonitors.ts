@@ -7,6 +7,7 @@ import {
   createMonitor,
   deleteMonitor,
   getHeartbeatHistory,
+  getIncidentHistory,
   getMonitorById,
   getMonitors,
   updateMonitor,
@@ -20,6 +21,7 @@ import type {
 export const monitorKeys = {
   all: ["monitors"] as const,
   detail: (id: string) => ["monitors", id] as const,
+  incidents: (id: string) => ["monitors", id, "incidents"] as const,
   heartbeats: (id: string) => ["monitors", id, "heartbeats"] as const,
 };
 
@@ -86,5 +88,15 @@ export function useDeleteMonitor() {
       qc.removeQueries({ queryKey: monitorKeys.detail(id) });
       await qc.invalidateQueries({ queryKey: monitorKeys.all });
     },
+  });
+}
+
+export function useIncidentHistory(id: string | undefined) {
+  const { data: session } = useSession();
+
+  return useQuery({
+    queryKey: monitorKeys.incidents(id ?? ""),
+    queryFn: () => getIncidentHistory(id!),
+    enabled: Boolean(session?.user && id),
   });
 }

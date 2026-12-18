@@ -25,8 +25,9 @@ import {
 } from "../components/ui/card";
 import { Skeleton } from "../components/ui/skeleton";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
+import { IncidentHistory } from "../components/monitors/IncidentHistory";
 import { RecentHeartbeats } from "../components/monitors/RecentHeartbeats";
-import { useHeartbeatHistory, useMonitor } from "../hooks/useMonitors";
+import { useHeartbeatHistory, useIncidentHistory, useMonitor } from "../hooks/useMonitors";
 import {
   formatDuration,
   formatExactTimestamp,
@@ -39,7 +40,11 @@ export function MonitorDetailsPage() {
   const { data: monitor, isLoading, isError, error, refetch, isFetching } =
     useMonitor(id);
   const history = useHeartbeatHistory(id);
-  const refreshing = isFetching || history.isFetching;
+  const incidents = useIncidentHistory(id);
+  const refreshing = isFetching || history.isFetching || incidents.isFetching;
+  const refresh = () => {
+    void Promise.all([refetch(), history.refetch(), incidents.refetch()]);
+  };
 
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -93,7 +98,7 @@ export function MonitorDetailsPage() {
               </Button>
             </CardContent>
           </Card>
-        ) : isError ? (
+        ) : isError && (!monitor || (error instanceof ApiError && [401, 403].includes(error.status))) ? (
           <Card>
             <CardContent className="flex flex-col items-center justify-center px-6 py-10 text-center">
               <AlertCircle
@@ -128,16 +133,21 @@ export function MonitorDetailsPage() {
           </Card>
         ) : monitor ? (
           <>
+            {isError && (
+              <p role="alert" className="text-sm text-destructive">
+                Monitor details could not be refreshed. Showing the previous values.
+              </p>
+            )}
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <h1 className="text-2xl font-semibold tracking-tight text-foreground break-words">
+                  <h1 className="text-2xl font-semibold tracking-tight text-foreground wrap-break-word">
                     {monitor.name}
                   </h1>
                   <MonitorStatus status={monitor.status} />
                 </div>
                 {monitor.desc && (
-                  <p className="text-sm text-muted-foreground break-words">
+                  <p className="text-sm text-muted-foreground wrap-break-word">
                     {monitor.desc}
                   </p>
                 )}
@@ -147,7 +157,7 @@ export function MonitorDetailsPage() {
                 <Button
                   variant="outline"
                   disabled={refreshing}
-                  onClick={() => void Promise.all([refetch(), history.refetch()])}
+                  onClick={refresh}
                 >
                   <RefreshCw className="h-4 w-4" aria-hidden="true" />
                   <span>{refreshing ? "Refreshing..." : "Refresh"}</span>
@@ -295,6 +305,7 @@ export function MonitorDetailsPage() {
               </CardContent>
             </Card>
 
+            <IncidentHistory history={incidents} />
             <RecentHeartbeats history={history} />
 
             <EditMonitorDialog

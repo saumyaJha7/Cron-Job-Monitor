@@ -1,3 +1,5 @@
+import { withMonitorLock } from "../utils/monitor-lock.ts";
+import { resolveIncident, tryReconcileIncident } from "../services/incident.service.ts";
 import type { Request, Response } from "express";
 import { Heartbeat } from "../models/heartbeat.model.ts";
 import { Monitor } from "../models/monitor.model.ts";
@@ -20,36 +22,49 @@ export async function recordHeartbeat(
   }
 
   try {
-    const currentTime = new Date();
+    const receivedAt = new Date();
+    const target = await Monitor.exists({ secretToken });
+    const accepted = target && await withMonitorLock(String(target._id), async () => {
+      const filter = { _id: target._id, secretToken };
+      const monitor = await Monitor.findOne(filter).select("status statusChangedAt").lean();
+      if (!monitor) return false;
 
-    const monitor = await Monitor.findOneAndUpdate(
-      { secretToken },
-      {
-        $max: {
-          lastPingedAt: currentTime,
+      await tryReconcileIncident(monitor);
+      const changedAt = new Date(Math.max(
+        receivedAt.getTime(),
+        monitor.statusChangedAt?.getTime() ?? 0,
+      ));
+      const result = await Monitor.updateOne(
+        { ...filter, status: monitor.status },
+        {
+          $max: { lastPingedAt: receivedAt },
+          $set: {
+            status: "healthy",
+            ...(monitor.status !== "healthy" && { statusChangedAt: changedAt }),
+          },
         },
-        $set: {
-          status: "healthy",
-        },
-      },
-      {
-        returnDocument: "after",
-        runValidators: true,
-      },
-    ).select("_id");
+        { runValidators: true },
+      );
+      if (!result.matchedCount) return false;
 
-    if (!monitor) {
-      res.status(404).json({
-        success: false,
-        message: "Monitor not found",
-      });
+      if (monitor.status === "down") {
+        try {
+          await resolveIncident(target._id, changedAt);
+        } catch {
+          console.error("Incident resolution failed.");
+        }
+      }
+      try {
+        await Heartbeat.create({ monitorId: target._id, receivedAt });
+      } catch {
+        console.error("Failed to save heartbeat history.");
+      }
+      return true;
+    });
+
+    if (!accepted) {
+      res.status(404).json({ success: false, message: "Monitor not found" });
       return;
-    }
-
-    try {
-      await Heartbeat.create({ monitorId: monitor._id, receivedAt: currentTime });
-    } catch {
-      console.error("Failed to save heartbeat history.");
     }
 
     res.status(200).json({

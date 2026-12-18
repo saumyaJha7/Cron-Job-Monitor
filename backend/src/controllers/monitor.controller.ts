@@ -1,3 +1,5 @@
+import { Incident } from "../models/incident.model.ts";
+import { withMonitorLock } from "../utils/monitor-lock.ts";
 import type { NextFunction, Request, Response } from "express";
 import { z } from "zod";
 import { Heartbeat } from "../models/heartbeat.model.ts";
@@ -247,40 +249,45 @@ export async function getMonitorById(
   }
 }
 
-export async function getHeartbeatHistory(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> {
-  try {
-    const userId = getAuthenticatedUserId(req);
-    if (!userId) {
-      res.status(401).json({ success: false, message: "Authentication required." });
-      return;
+export const getHeartbeatHistory = historyHandler("heartbeats");
+export const getIncidentHistory = historyHandler("incidents");
+
+function historyHandler(kind: "heartbeats" | "incidents") {
+  return async function getHistory(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {
+    try {
+      const userId = getAuthenticatedUserId(req);
+      if (!userId) {
+        res.status(401).json({ success: false, message: "Authentication required." });
+        return;
+      }
+
+      const monitorId = getMonitorIdParam(req);
+      if (!isValidMonitorId(monitorId)) {
+        sendInvalidIdError(res);
+        return;
+      }
+
+      if (!(await Monitor.exists({ _id: monitorId, userId }))) {
+        sendNotFoundError(res);
+        return;
+      }
+
+      const data = kind === "incidents"
+        ? await Incident.find({ monitorId }).sort({ startedAt: -1 }).limit(50)
+            .select("_id startedAt resolvedAt").lean()
+        : await Heartbeat.find({ monitorId }).sort({ receivedAt: -1 }).limit(50)
+            .select("_id receivedAt").lean();
+
+      res.setHeader("Cache-Control", "no-store");
+      res.status(200).json({ success: true, data });
+    } catch (error) {
+      next(error);
     }
-
-    const monitorId = getMonitorIdParam(req);
-    if (!isValidMonitorId(monitorId)) {
-      sendInvalidIdError(res);
-      return;
-    }
-
-    if (!(await Monitor.exists({ _id: monitorId, userId }))) {
-      sendNotFoundError(res);
-      return;
-    }
-
-    const heartbeats = await Heartbeat.find({ monitorId })
-      .sort({ receivedAt: -1 })
-      .limit(50)
-      .select("_id receivedAt")
-      .lean();
-
-    res.setHeader("Cache-Control", "no-store");
-    res.status(200).json({ success: true, data: heartbeats });
-  } catch (error) {
-    next(error);
-  }
+  };
 }
 
 export async function updateMonitor(
@@ -310,19 +317,13 @@ export async function updateMonitor(
       return;
     }
 
-    const monitor = await Monitor.findOneAndUpdate(
-      {
-        _id: monitorId,
-        userId,
-      },
-      {
-        $set: parsed.data,
-      },
-      {
-        returnDocument: "after",
-        runValidators: true,
-      },
-    ).select("-secretToken -__v -userId");
+    const monitor = await withMonitorLock(monitorId, async () =>
+      Monitor.findOneAndUpdate(
+        { _id: monitorId, userId },
+        { $set: parsed.data },
+        { returnDocument: "after", runValidators: true },
+      ).select("-secretToken -__v -userId"),
+    );
 
     if (!monitor) {
       sendNotFoundError(res);
@@ -360,20 +361,26 @@ export async function deleteMonitor(
       return;
     }
 
-    const monitor = await Monitor.findOneAndDelete({
-      _id: monitorId,
-      userId,
+    const deleted = await withMonitorLock(monitorId, async () => {
+      const monitor = await Monitor.findOneAndDelete({ _id: monitorId, userId });
+      if (!monitor) return false;
+
+      try {
+        await Heartbeat.deleteMany({ monitorId: monitor._id });
+      } catch {
+        console.error("Failed to delete heartbeat history.");
+      }
+      try {
+        await Incident.deleteMany({ monitorId: monitor._id });
+      } catch {
+        console.error("Failed to delete incident history.");
+      }
+      return true;
     });
 
-    if (!monitor) {
+    if (!deleted) {
       sendNotFoundError(res);
       return;
-    }
-
-    try {
-      await Heartbeat.deleteMany({ monitorId: monitor._id });
-    } catch {
-      console.error("Failed to delete heartbeat history.");
     }
 
     res.status(200).json({
