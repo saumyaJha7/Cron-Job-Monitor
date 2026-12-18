@@ -1,3 +1,5 @@
+import { SyncStatus } from "../components/SyncStatus";
+import { isPermanentError } from "../lib/query-client";
 import { useSearchParams } from "react-router-dom";
 import { useState } from "react";
 import { AlertCircle, Plus, RefreshCw } from "lucide-react";
@@ -26,8 +28,9 @@ import { useMonitors } from "../hooks/useMonitors";
 import type { Monitor } from "../types/monitor.types";
 
 export function DashboardPage() {
-  const { data: monitors, isLoading, isError, error, refetch, isFetching } =
+  const { data, dataUpdatedAt, isPaused, isPending: isLoading, isError, error, refetch, isFetching } =
     useMonitors();
+  const monitors = isPermanentError(error) ? undefined : data;
 
   const [params, setParams] = useSearchParams();
   const createOpen = params.get("create") === "1";
@@ -51,9 +54,10 @@ export function DashboardPage() {
           <div>
             <h1>Monitors</h1>
             <p className="mt-1.5 text-sm text-muted-foreground">Check the latest heartbeat from each scheduled job.</p>
+            <SyncStatus updatedAt={monitors ? dataUpdatedAt : 0} failed={isError && !!monitors} paused={isPaused} />
           </div>
           <div className="flex items-center gap-2">
-            <RefreshButton busy={isFetching} onRefresh={() => void refetch()} />
+            <RefreshButton onRefresh={() => refetch({ cancelRefetch: false })} />
             <Button onClick={() => setCreateOpen(true)}>
               <Plus className="h-4 w-4" aria-hidden="true" />
               <span>Create Monitor</span>
@@ -73,7 +77,7 @@ export function DashboardPage() {
             <MonitorTableSkeleton />
             <MonitorCardListSkeleton />
           </>
-        ) : isError ? (
+        ) : isError && !monitors ? (
           <Card>
             <CardContent className="flex flex-col items-center justify-center px-6 py-10 text-center">
               <AlertCircle
@@ -119,7 +123,7 @@ export function DashboardPage() {
 
       <EditMonitorDialog
         monitor={editingMonitor}
-        open={Boolean(editingMonitor)}
+        open={Boolean(monitors && editingMonitor)}
         onOpenChange={(open) => {
           if (!open) {
             setEditingMonitor(null);
@@ -129,7 +133,7 @@ export function DashboardPage() {
 
       <DeleteMonitorDialog
         monitor={deletingMonitor}
-        open={Boolean(deletingMonitor)}
+        open={Boolean(monitors && deletingMonitor)}
         onOpenChange={(open) => {
           if (!open) {
             setDeletingMonitor(null);

@@ -1,3 +1,6 @@
+import { SyncStatus } from "../components/SyncStatus";
+import { isPermanentError } from "../lib/query-client";
+import type { Monitor } from "../types/monitor.types";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -33,20 +36,25 @@ import {
 
 export function MonitorDetailsPage() {
   const { id } = useParams<{ id: string }>();
+  return <MonitorWorkspace key={id} id={id} />;
+}
+
+function MonitorWorkspace({ id }: { id: string | undefined }) {
   const navigate = useNavigate();
-  const { data: monitor, isLoading, isError, error, refetch, isFetching } =
+  const { data: monitor, dataUpdatedAt, isPaused, isPending: isLoading, isError, error, refetch, isFetching } =
     useMonitor(id);
-  const history = useHeartbeatHistory(id);
-  const incidents = useIncidentHistory(id);
-  const refreshing = isFetching || history.isFetching || incidents.isFetching;
+  const historyId = isPermanentError(error) ? undefined : id;
+  const history = useHeartbeatHistory(historyId);
+  const incidents = useIncidentHistory(historyId);
   const queryClient = useQueryClient();
   const refresh = () => {
     // Refresh the list on return without caching the secret-bearing detail there.
     void queryClient.invalidateQueries({ queryKey: monitorKeys.all, exact: true, refetchType: "none" });
-    void Promise.all([refetch(), history.refetch(), incidents.refetch()]);
+    const options = { cancelRefetch: false };
+    return Promise.all([refetch(options), history.refetch(options), incidents.refetch(options)]);
   };
 
-  const [editOpen, setEditOpen] = useState(false);
+  const [editingMonitor, setEditingMonitor] = useState<Monitor | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
 
@@ -129,11 +137,6 @@ export function MonitorDetailsPage() {
           </Card>
         ) : monitor ? (
           <>
-            {isError && (
-              <p role="alert" className="text-sm text-destructive">
-                Monitor details could not be refreshed. Showing the previous values.
-              </p>
-            )}
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
               <div className="min-w-0 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -142,6 +145,7 @@ export function MonitorDetailsPage() {
                   </h1>
                   <MonitorStatus status={monitor.status} />
                 </div>
+                <SyncStatus updatedAt={dataUpdatedAt} failed={isError} paused={isPaused} />
                 {monitor.desc && (
                   <p className="text-sm text-muted-foreground wrap-break-word">
                     {monitor.desc}
@@ -150,8 +154,8 @@ export function MonitorDetailsPage() {
               </div>
 
               <div className="detail-actions flex flex-wrap items-center gap-2 lg:shrink-0">
-                <RefreshButton busy={refreshing} onRefresh={refresh} />
-                <Button variant="outline" onClick={() => setEditOpen(true)}>
+                <RefreshButton onRefresh={refresh} />
+                <Button variant="outline" onClick={() => setEditingMonitor(monitor)}>
                   <Pencil className="h-4 w-4" aria-hidden="true" />
                   <span>Edit Monitor</span>
                 </Button>
@@ -188,12 +192,15 @@ export function MonitorDetailsPage() {
               <RecentHeartbeats history={history} />
               <IncidentHistory history={incidents} />
             </div>
-            <p className="text-xs text-muted-foreground">Monitor last updated {formatExactTimestamp(monitor.updatedAt)}</p>
+            <p className="text-xs text-muted-foreground">
+              Status last changed {monitor.statusChangedAt ? formatExactTimestamp(monitor.statusChangedAt) : "—"}
+              {" · "}Monitor last updated {formatExactTimestamp(monitor.updatedAt)}
+            </p>
 
             <EditMonitorDialog
-              monitor={monitor}
-              open={editOpen}
-              onOpenChange={setEditOpen}
+              monitor={editingMonitor}
+              open={Boolean(editingMonitor)}
+              onOpenChange={(open) => { if (!open) setEditingMonitor(null); }}
             />
 
             <DeleteMonitorDialog

@@ -13,6 +13,7 @@ export interface Monitor {
 }
 
 export interface MonitorDetails extends Monitor {
+  statusChangedAt: string | null;
   heartbeatUrl: string;
 }
 

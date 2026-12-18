@@ -10,4 +10,4 @@ The brief required a light-first interface, preservation of system dark mode, a 
 2. Frontend Design guided the hierarchy and the choice to make the heartbeat itself the main visual. A static mock dashboard would show more rows but leave the cause of an incident unexplained.
 3. Web Design Guidelines supplied the bundled code audit checklist. Browser checks supplemented that static review.
 
-The project keeps its React Router routes, React Hook Form, Zod, Radix components and TanStack Query. No backend contract changes are needed. The earlier [history decision](../decisions/ADR-008-history-ui.md) still applies.
+The project keeps its React Router routes, React Hook Form, Zod, Radix components and TanStack Query. No backend contract changes are needed. [ADR-008](../decisions/ADR-008-history-ui.md) describes independent histories. [ADR-009](../decisions/ADR-009-ui-synchronization-strategy.md) subsequently added polling and a detail timestamp.

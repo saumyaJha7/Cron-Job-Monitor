@@ -1,3 +1,4 @@
+import { isPermanentError } from "../../lib/query-client";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import type { Heartbeat } from "../../types/monitor.types";
@@ -35,11 +36,13 @@ function ReceiptTimeline({ entries }: { entries: Heartbeat[] }) {
 }
 
 export function RecentHeartbeats({ history }: { history: UseQueryResult<Heartbeat[]> }) {
+  const stale = history.isRefetchError && !isPermanentError(history.error);
   return (
     <Card>
       <CardHeader>
         <CardTitle>Recent Heartbeats</CardTitle>
         <CardDescription>Latest 50 received heartbeats</CardDescription>
+        {stale && <p className="text-xs text-destructive">Refresh failed. History may be stale.</p>}
       </CardHeader>
       <CardContent className="text-sm">
         {history.isPending ? (
@@ -48,7 +51,7 @@ export function RecentHeartbeats({ history }: { history: UseQueryResult<Heartbea
             <Skeleton className="h-5 w-full" />
             <Skeleton className="h-5 w-full" />
           </div>
-        ) : history.isError ? (
+        ) : history.isError && (!history.data || !stale) ? (
           <div className="flex flex-wrap items-center justify-between gap-3 py-3">
             <p role="alert">Unable to load heartbeat history.</p>
             <Button

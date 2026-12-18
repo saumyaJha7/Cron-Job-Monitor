@@ -26,6 +26,30 @@ From frontend run `bun run lint` and `bun run build`. There is no dedicated back
 5. Throttle or block just the incidents request in a test browser. Verify loading or retry while details and receipts remain usable. Restore access and retry. Check narrow and wide viewports.
 6. Record the disposable monitor ID. Cancel deletion once, then confirm. Reopen its link and check 404. In MongoDB use the saved ObjectId to count matching rows in heartbeats and incidents. Both should be zero. Sign out and verify a direct details URL redirects to login.
 
+## Automatic UI refresh
+
+See the [feature guide](features/automatic-ui-refresh.md) for the expected scheduling and [ADR-009](decisions/ADR-009-ui-synchronization-strategy.md) for theoretical volumes. Use disposable monitors, filter DevTools Network to monitor GETs and keep the tab visible. Avoid saving request headers, response bodies or private heartbeat URLs.
+
+1. Create two pending monitors. Leave one unchanged. Watch its details for at least 70 seconds. Expect one cold read per resource, details roughly every 10 seconds and both histories again around 60 seconds. Check that the successful local time advances even with unchanged values.
+2. Open the dashboard and the second monitor in separate visible windows. Give it a short interval long enough to see Healthy before timeout. POST externally, stop signals through the deadline and worker scan, then POST again. Without clicking Refresh, compare summary counts, status, last receipt, transition time, Ongoing and Resolved. A healthy repeat should refresh receipts alone. A timeout should refresh incidents alone.
+3. Click **Refresh** on each page. Expect one list read or three detail-page reads. Try during a slow poll. Leave an unsaved edit open and send another signal. Check input, scrolling and skeletons at mobile and desktop widths. Switch monitors rapidly and check that only the active ID continues polling.
+4. Hide a tab for more than one interval and restore it. Toggle offline and online. Check that active queries revalidate even inside the fresh window. Simulate HTTP 503 through the retry on the list, details and one history. Confirm cached values, a warning and a fixed primary timestamp when the primary read fails. Restore service and check recovery.
+5. Delete a monitor from another session of the same owner. Verify the missing-monitor screen. During a slow list read, sign out and confirm idle traffic on the login page. Sign in as a different test user, check list isolation and open the first user's link. Remove the session cookie and wait for a primary read to return to sign-in.
+
+### Polling run results
+
+The temporary Playwright Core harness used headless Chrome 159, production bundles, loopback Express, isolated MongoDB databases and simulated GitHub identities through real Better Auth callbacks. The worker delay was shortened to one second for test runs. Browser polling used the production intervals and wall clock.
+
+- Dashboard list requests occurred at 0, 10.3, 20.5 and 30.8 seconds from the manual baseline. Counts matched Pending → Healthy → Down → Healthy. Details showed the same transitions, new receipts, a transition time and ongoing then resolved downtime. Timeout fetched incidents alone. A healthy repeat fetched receipts alone and preserved an unsaved edit.
+- On the unchanged monitor, detail GETs began at 0.9, 11.2, 21.4, 31.7, 42.6, 52.9 and 63.6 seconds. Each history began at 0.9 and 61.3 seconds. Manual details refresh with a new receipt issued one GET per resource. Returning to the list stopped detail traffic. These are observations from individual runs.
+- Simulated 503 responses triggered one retry. The list and details retained cached data and their previous times, then recovered automatically. A failed receipt refresh kept its cached empty state and recovered on manual refresh. External deletion showed the missing-monitor screen.
+- Synthetic hidden/visible events paused a primary interval and revalidated all three resources on return. Synthetic reconnect and Playwright browser-context offline/online also revalidated. Rapid navigation between two monitors preserved separate histories. A held list response during sign-out, a second simulated identity, owner isolation and cookie removal leading to login were checked.
+- Dashboard and details passed horizontal overflow checks at 320, 375, 768 and 1280 CSS pixels. The updated 51-signal regression passed in Chrome at the widths below. A steady poll advanced the clock without skeletons, a busy button, a change to the measured details position or loss of page or receipt-list scroll. The old assertion requiring an empty page before manual refresh was removed because automatic reads can now complete during ingestion.
+- Frontend lint and TypeScript/Vite build, backend type check and bundle passed. Default Bun tests passed the lock test and skipped the opt-in suite. With database tests enabled both passed with 81 assertions. Temporary databases were removed.
+- The polling run did not exercise live OAuth, physical devices, native tab suspension or production worker timing. The four-engine results below describe the earlier redesign run.
+
+An early sign-out run showed a second list GET during the redirect. The header now leaves navigation to the session guard. In the repeat run Chrome aborted the held automatic GET and issued no further list read during the next 10.8 seconds on the sign-in page.
+
 ## Race and failure coverage
 
 The database test intercepts completed Mongoose queries and uses promises to pause and resume specific boundaries. It inserts a receipt or interval edit after candidate selection, delays token lookup across detection or deletion, and starts recovery or deletion while the worker holds the lock. Parallel POSTs must leave lastPingedAt equal to the maximum receipt. A standalone queue test checks key normalization, isolation, failure release, order and cleanup.
@@ -50,7 +74,7 @@ Use a disposable monitor with the default five-minute interval. Keep the details
 
 1. Send two POSTs separately. Require HTTP 200 for both. After each, read the owner-only heartbeat API and save the newest record ID. These give two distinct boundaries for the cutoff.
 2. Send seven batches of seven parallel POSTs to that same URL. Wait for each batch before starting the next. Require all 49 responses to return 200. Do not retry ambiguous writes when testing this exact count.
-3. Check that the unrefreshed page still shows empty history. Click **Refresh** and wait for the three requests to settle.
+3. Allow automatic updates during the batch. After the last POST, wait for any ongoing reads to finish, then click **Refresh** and wait for the three requests to settle.
 4. Compare the response at `GET /api/monitor/:id/heartbeats` with the rendered list. Expect 50 distinct IDs in nonincreasing receipt order. The first ID must be absent and the second must be the last row. The newest timestamp should equal the monitor's `lastPingedAt`.
 5. Compare every receipt's ISO timestamp to its list item's `time[datetime]` in order. Check for 50 Received labels and 50 timeline marks. Marks can overlap for simultaneous events.
 6. Scroll to the oldest row at 360, 390, 768, 1024 and 1440 CSS pixels. Check document width against viewport width. Finish by deleting the monitor and verifying the 404 response for its history.

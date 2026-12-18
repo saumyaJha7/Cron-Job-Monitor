@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
+import { Link, useLocation } from "react-router-dom";
 import { Brand } from "./Brand";
 import { LogOut } from "lucide-react";
 import { signOut, useSession } from "../../lib/auth-client";
@@ -8,8 +7,6 @@ import { Button } from "../ui/button";
 
 export function AppHeader() {
   const { data: session } = useSession();
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
   const location = useLocation();
   const [signingOut, setSigningOut] = useState(false);
 
@@ -25,9 +22,8 @@ export function AppHeader() {
     }
     setSigningOut(true);
     try {
+      // RequireAuth redirects once Better Auth has published the signed-out session.
       await signOut();
-      queryClient.clear();
-      navigate("/login", { replace: true });
     } finally {
       setSigningOut(false);
     }

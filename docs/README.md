@@ -1,7 +1,7 @@
 # Cron Job Monitor guide
 
 1. Follow a signal through [the architecture](ARCHITECTURE.md).
-2. Work through [incident history](features/incident-history.md) and its race timelines.
+2. Work through [incident history](features/incident-history.md) and its race timelines. Then follow [automatic UI refresh](features/automatic-ui-refresh.md) from a change to its display.
 3. Use [the decision index](DESIGN_DECISIONS.md) to compare alternatives. Start with ADR-003 through ADR-006 for an interview.
 4. Reproduce the checks in [testing](TESTING.md).
 5. Explore the [interface design and accessibility audit](design/README.md).

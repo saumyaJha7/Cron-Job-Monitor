@@ -10,6 +10,7 @@ The incident specification sets the architecture. The implementation sections di
 - [ADR-006 · Monitor authority and eventual repair](decisions/ADR-006-repair.md)
 - [ADR-007 · Independent history cleanup](decisions/ADR-007-deletion.md)
 - [ADR-008 · Independent recent history queries](decisions/ADR-008-history-ui.md)
+- [ADR-009 · Automatic UI refresh](decisions/ADR-009-ui-synchronization-strategy.md)
 
 ## Changes to previous decisions
 

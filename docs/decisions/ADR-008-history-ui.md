@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted for the MVP
+Accepted for the MVP. [ADR-009](ADR-009-ui-synchronization-strategy.md) supersedes the original restriction on polling. Independent history keys and manual refresh remain in use.
 
 ## Context
 

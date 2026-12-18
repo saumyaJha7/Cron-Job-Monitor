@@ -1,3 +1,4 @@
+import { isPermanentError } from "../../lib/query-client";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { Incident } from "../../types/monitor.types";
 import { formatExactTimestamp } from "../../utils/format";
@@ -18,11 +19,13 @@ function detectedDuration({ startedAt, resolvedAt }: Incident) {
 }
 
 export function IncidentHistory({ history }: { history: UseQueryResult<Incident[]> }) {
+  const stale = history.isRefetchError && !isPermanentError(history.error);
   return (
     <Card>
       <CardHeader>
         <CardTitle>Incident History</CardTitle>
         <CardDescription>Latest 50 detected incidents.</CardDescription>
+        {stale && <p className="text-xs text-destructive">Refresh failed. History may be stale.</p>}
       </CardHeader>
       <CardContent className="text-sm">
         {history.isPending ? (
@@ -30,7 +33,7 @@ export function IncidentHistory({ history }: { history: UseQueryResult<Incident[
             <span className="sr-only">Loading incidents</span>
             <Skeleton className="h-20 w-full" />
           </div>
-        ) : history.isError ? (
+        ) : history.isError && (!history.data || !stale) ? (
           <div className="flex flex-wrap items-center justify-between gap-3 py-3">
             <p role="alert">Unable to load incident history.</p>
             <Button variant="outline" disabled={history.isFetching}
@@ -69,7 +72,7 @@ export function IncidentHistory({ history }: { history: UseQueryResult<Incident[
           </ul>
         )}
         <p className="mt-2 border-t border-border pt-3 text-xs text-muted-foreground">
-          Incidents are retained until you delete this monitor. Refresh to update durations.
+          Incidents are retained until you delete this monitor.
         </p>
       </CardContent>
     </Card>

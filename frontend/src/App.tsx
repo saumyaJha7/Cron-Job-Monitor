@@ -1,6 +1,7 @@
-import { lazy, Suspense, useEffect, useMemo, useRef } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
+import { createQueryClient } from "./lib/query-client";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { AuthCard } from "./components/AuthCard";
 import { Skeleton } from "./components/ui/skeleton";
 import { useSession } from "./lib/auth-client";
@@ -45,10 +46,20 @@ function RequireAuth() {
     return <Navigate to="/login" replace />;
   }
 
+  return <SessionWorkspace key={session.user.id} />;
+}
+
+// Keep the existing monitor keys within a single authenticated identity.
+function SessionWorkspace() {
+  const [client] = useState(createQueryClient);
+  useEffect(() => () => client.clear(), [client]);
+
   return (
-    <Suspense fallback={<SessionCheckingScreen />}>
-      <Outlet />
-    </Suspense>
+    <QueryClientProvider client={client}>
+      <Suspense fallback={<SessionCheckingScreen />}>
+        <Outlet />
+      </Suspense>
+    </QueryClientProvider>
   );
 }
 
@@ -68,8 +79,7 @@ function LoginRoute() {
 }
 
 export function App() {
-  const { data: session, isPending } = useSession();
-  const qc = useQueryClient();
+  const { data: session } = useSession();
   const { pathname } = useLocation();
   useEffect(() => {
     const home = pathname === "/";
@@ -78,21 +88,6 @@ export function App() {
     document.querySelector('meta[name="robots"]')?.setAttribute("content", home ? "index,follow" : "noindex,nofollow");
     if (!window.location.hash) window.scrollTo({ top: 0, behavior: "instant" });
   }, [pathname]);
-  const previousUserIdRef = useRef<string | null | undefined>(undefined);
-
-  const currentUserId = isPending ? undefined : (session?.user?.id ?? null);
-
-  useEffect(() => {
-    if (currentUserId === undefined) {
-      return;
-    }
-
-    const prevUserId = previousUserIdRef.current;
-    if (prevUserId !== undefined && prevUserId !== currentUserId) {
-      qc.clear();
-    }
-    previousUserIdRef.current = currentUserId;
-  }, [currentUserId, qc]);
 
   return (
     <Routes>

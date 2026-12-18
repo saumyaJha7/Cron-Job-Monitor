@@ -27,6 +27,7 @@ interface SerializedMonitorBase {
 
 type MonitorRecord = SerializedMonitorBase & {
   secretToken?: string;
+  statusChangedAt?: Date | null;
 };
 
 function getPublicBaseUrl(): string {
@@ -66,6 +67,7 @@ function serializeMonitorSummary(monitor: MonitorRecord): SerializedMonitorBase 
 function serializeMonitorDetail(monitor: MonitorRecord & { secretToken: string }) {
   return {
     ...serializeMonitorSummary(monitor),
+    statusChangedAt: monitor.statusChangedAt ?? null,
     heartbeatUrl: buildHeartbeatUrl(monitor.secretToken),
   };
 }

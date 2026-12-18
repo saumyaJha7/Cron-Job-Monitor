@@ -123,21 +123,23 @@ export async function createMonitor(
   return res.data;
 }
 
-export async function getMonitors(): Promise<Monitor[]> {
-  const res = await requestJson<MonitorListResponse>("/api/monitor");
+export async function getMonitors(signal?: AbortSignal): Promise<Monitor[]> {
+  const res = await requestJson<MonitorListResponse>("/api/monitor", { signal });
   return res.data;
 }
 
-export async function getMonitorById(id: string): Promise<MonitorDetails> {
+export async function getMonitorById(id: string, signal?: AbortSignal): Promise<MonitorDetails> {
   const res = await requestJson<MonitorDetailsResponse>(
     `/api/monitor/${encodeURIComponent(id)}`,
+    { signal },
   );
   return res.data;
 }
 
-export async function getHeartbeatHistory(id: string): Promise<Heartbeat[]> {
+export async function getHeartbeatHistory(id: string, signal?: AbortSignal): Promise<Heartbeat[]> {
   const res = await requestJson<HeartbeatHistoryResponse>(
     `/api/monitor/${encodeURIComponent(id)}/heartbeats`,
+    { signal },
   );
   return res.data;
 }
@@ -165,9 +167,10 @@ export async function deleteMonitor(id: string): Promise<MonitorDeleteResponse> 
   );
 }
 
-export async function getIncidentHistory(id: string): Promise<Incident[]> {
+export async function getIncidentHistory(id: string, signal?: AbortSignal): Promise<Incident[]> {
   const res = await requestJson<IncidentHistoryResponse>(
     `/api/monitor/${encodeURIComponent(id)}/incidents`,
+    { signal },
   );
   return res.data;
 }
