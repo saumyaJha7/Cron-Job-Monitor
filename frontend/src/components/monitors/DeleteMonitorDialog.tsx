@@ -71,7 +71,7 @@ export function DeleteMonitorDialog({
             <span className="font-medium text-foreground">
               &ldquo;{monitor?.name}&rdquo;
             </span>
-            ? This action cannot be undone.
+            ? This also removes its heartbeat and incident history. You can’t undo this.
           </AlertDialogDescription>
         </AlertDialogHeader>
 
@@ -95,7 +95,7 @@ export function DeleteMonitorDialog({
               void handleConfirmDelete();
             }}
           >
-            {deleteMutation.isPending ? "Deleting..." : "Delete Monitor"}
+            {deleteMutation.isPending ? "Deleting…" : "Delete Monitor"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

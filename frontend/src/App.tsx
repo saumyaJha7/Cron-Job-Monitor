@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useRef } from "react";
-import { Navigate, Outlet, Route, Routes } from "react-router-dom";
+import { lazy, Suspense, useEffect, useMemo, useRef } from "react";
+import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { AuthCard } from "./components/AuthCard";
 import { Skeleton } from "./components/ui/skeleton";
 import { useSession } from "./lib/auth-client";
-import { DashboardPage } from "./pages/DashboardPage";
-import { MonitorDetailsPage } from "./pages/MonitorDetailsPage";
+import { LandingPage } from "./pages/LandingPage";
+
+const DashboardPage = lazy(() => import("./pages/DashboardPage").then(m => ({ default: m.DashboardPage })));
+const MonitorDetailsPage = lazy(() => import("./pages/MonitorDetailsPage").then(m => ({ default: m.MonitorDetailsPage })));
 
 function getCallbackErrorFromUrl(): string | null {
   const params = new URLSearchParams(window.location.search);
@@ -20,6 +22,7 @@ function getCallbackErrorFromUrl(): string | null {
 function SessionCheckingScreen() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-4">
+      <span role="status" className="sr-only">Checking session…</span>
       <div className="w-full max-w-sm space-y-3 rounded-lg border border-border bg-card p-6">
         <Skeleton className="h-4 w-32" />
         <Skeleton className="h-3.5 w-48" />
@@ -39,7 +42,11 @@ function RequireAuth() {
     return <Navigate to="/login" replace />;
   }
 
-  return <Outlet />;
+  return (
+    <Suspense fallback={<SessionCheckingScreen />}>
+      <Outlet />
+    </Suspense>
+  );
 }
 
 function LoginRoute() {
@@ -60,6 +67,14 @@ function LoginRoute() {
 export function App() {
   const { data: session, isPending } = useSession();
   const qc = useQueryClient();
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const home = pathname === "/";
+    document.title = home ? "Cron Job Monitor | Heartbeat monitoring for scheduled jobs"
+      : `${pathname === "/login" ? "Sign in" : "Monitors"} | Cron Job Monitor`;
+    document.querySelector('meta[name="robots"]')?.setAttribute("content", home ? "index,follow" : "noindex,nofollow");
+    if (!window.location.hash) window.scrollTo({ top: 0, behavior: "instant" });
+  }, [pathname]);
   const previousUserIdRef = useRef<string | null | undefined>(undefined);
 
   const currentUserId = isPending ? undefined : (session?.user?.id ?? null);
@@ -85,7 +100,7 @@ export function App() {
         <Route path="/monitors/:id" element={<MonitorDetailsPage />} />
       </Route>
 
-      <Route path="/" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/" element={<LandingPage signedIn={Boolean(session?.user)} />} />
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
   );

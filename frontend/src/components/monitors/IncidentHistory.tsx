@@ -35,31 +35,31 @@ export function IncidentHistory({ history }: { history: UseQueryResult<Incident[
             <p role="alert">Unable to load incident history.</p>
             <Button variant="outline" disabled={history.isFetching}
               onClick={() => void history.refetch()}>
-              {history.isFetching ? "Retrying..." : "Retry"}
+              {history.isFetching ? "Retrying…" : "Retry"}
             </Button>
           </div>
         ) : history.data.length === 0 ? (
           <p className="py-3 text-muted-foreground">No incidents recorded yet.</p>
         ) : (
-          <ul className="divide-y divide-border">
+          <ul aria-label="Detected incidents" tabIndex={0} className="max-h-[28rem] overflow-y-auto divide-y divide-border pr-2">
             {history.data.map((incident) => (
               <li key={incident._id} className="space-y-2 py-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   {incident.resolvedAt ? (
-                    <span className="rounded bg-emerald-500/10 px-2 py-1 text-emerald-700 dark:text-emerald-400">Resolved</span>
+                    <span className="health healthy">Resolved</span>
                   ) : (
-                    <span className="rounded bg-red-500/10 px-2 py-1 text-red-700 dark:text-red-400">Ongoing</span>
+                    <span className="health down">Ongoing</span>
                   )}
                   <span>Detected downtime · {detectedDuration(incident)}</span>
                 </div>
                 <dl className="grid gap-2 sm:grid-cols-2">
                   <div>
-                    <dt className="text-muted-foreground">Started at</dt>
+                    <dt className="text-xs text-muted-foreground">Started at</dt>
                     <dd><time dateTime={incident.startedAt}>{formatExactTimestamp(incident.startedAt)}</time></dd>
                   </div>
                   {incident.resolvedAt && (
                     <div>
-                      <dt className="text-muted-foreground">Resolved at</dt>
+                      <dt className="text-xs text-muted-foreground">Resolved at</dt>
                       <dd><time dateTime={incident.resolvedAt}>{formatExactTimestamp(incident.resolvedAt)}</time></dd>
                     </div>
                   )}

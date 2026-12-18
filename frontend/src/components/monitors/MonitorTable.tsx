@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import type { Monitor } from "../../types/monitor.types";
-import { formatDuration, formatRelativeTime } from "../../utils/format";
+import { formatDuration, formatExactTimestamp, formatRelativeTime } from "../../utils/format";
 import { Card } from "../ui/card";
 import { Skeleton } from "../ui/skeleton";
 import { MonitorActionsMenu } from "./MonitorActionsMenu";
@@ -18,7 +18,7 @@ export function MonitorTable({
   onDelete,
 }: MonitorTableProps) {
   return (
-    <Card className="hidden md:block overflow-hidden">
+    <Card className="hidden lg:block overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-left text-sm">
           <thead>
@@ -52,7 +52,7 @@ export function MonitorTable({
                 <td className="px-4 py-3.5 max-w-64">
                   <Link
                     to={`/monitors/${monitor._id}`}
-                    className="block truncate font-medium text-foreground hover:underline no-underline"
+                    className="block [overflow-wrap:anywhere] font-medium text-foreground hover:underline no-underline"
                   >
                     {monitor.name}
                   </Link>
@@ -72,7 +72,12 @@ export function MonitorTable({
                   {formatDuration(monitor.gracePeriod)}
                 </td>
                 <td className="px-4 py-3.5 whitespace-nowrap text-muted-foreground">
-                  {formatRelativeTime(monitor.lastPingedAt)}
+                  {monitor.lastPingedAt ? (
+                    <time dateTime={monitor.lastPingedAt} title={formatExactTimestamp(monitor.lastPingedAt)}>
+                      {formatRelativeTime(monitor.lastPingedAt)}
+                      <span className="sr-only"> {formatExactTimestamp(monitor.lastPingedAt)}</span>
+                    </time>
+                  ) : "Never"}
                 </td>
                 <td className="px-4 py-3.5 text-right whitespace-nowrap">
                   <MonitorActionsMenu
@@ -92,7 +97,7 @@ export function MonitorTable({
 
 export function MonitorTableSkeleton() {
   return (
-    <Card className="hidden md:block overflow-hidden">
+    <Card className="hidden lg:block overflow-hidden">
       <div className="divide-y divide-border">
         <div className="grid grid-cols-6 gap-4 bg-muted/40 px-4 py-3">
           {Array.from({ length: 6 }).map((_, index) => (

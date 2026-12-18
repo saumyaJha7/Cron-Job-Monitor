@@ -1,6 +1,8 @@
+import { useSearchParams } from "react-router-dom";
 import { useState } from "react";
 import { AlertCircle, Plus, RefreshCw } from "lucide-react";
 import { ApiError } from "../api/monitor.api";
+import { RefreshButton } from "../components/RefreshButton";
 import { AppHeader } from "../components/layout/AppHeader";
 import { CreateMonitorDialog } from "../components/monitors/CreateMonitorDialog";
 import { DeleteMonitorDialog } from "../components/monitors/DeleteMonitorDialog";
@@ -27,7 +29,11 @@ export function DashboardPage() {
   const { data: monitors, isLoading, isError, error, refetch, isFetching } =
     useMonitors();
 
-  const [createOpen, setCreateOpen] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const createOpen = params.get("create") === "1";
+  function setCreateOpen(open: boolean) {
+    setParams(open ? { create: "1" } : {}, { replace: true });
+  }
   const [editingMonitor, setEditingMonitor] = useState<Monitor | null>(null);
   const [deletingMonitor, setDeletingMonitor] = useState<Monitor | null>(null);
 
@@ -40,35 +46,14 @@ export function DashboardPage() {
     <div className="min-h-screen bg-background">
       <AppHeader />
 
-      <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            Monitors
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Monitor your scheduled jobs and their health.
-          </p>
-        </div>
-
-        {isLoading ? (
-          <MonitorSummarySkeleton />
-        ) : monitors ? (
-          <MonitorSummary monitors={monitors} />
-        ) : null}
-
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-base font-semibold text-foreground">
-            Your Monitors
-          </h2>
+      <main id="workspace" className="workspace space-y-6 py-10">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1>Monitors</h1>
+            <p className="mt-1.5 text-sm text-muted-foreground">Check the latest heartbeat from each scheduled job.</p>
+          </div>
           <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              disabled={isFetching}
-              onClick={() => void refetch()}
-            >
-              <RefreshCw className="h-4 w-4" aria-hidden="true" />
-              <span>{isFetching ? "Refreshing..." : "Refresh"}</span>
-            </Button>
+            <RefreshButton busy={isFetching} onRefresh={() => void refetch()} />
             <Button onClick={() => setCreateOpen(true)}>
               <Plus className="h-4 w-4" aria-hidden="true" />
               <span>Create Monitor</span>
@@ -77,7 +62,14 @@ export function DashboardPage() {
         </div>
 
         {isLoading ? (
+          <MonitorSummarySkeleton />
+        ) : monitors ? (
+          <MonitorSummary monitors={monitors} />
+        ) : null}
+
+        {isLoading ? (
           <>
+            <span role="status" className="sr-only">Loading monitors…</span>
             <MonitorTableSkeleton />
             <MonitorCardListSkeleton />
           </>
@@ -88,9 +80,9 @@ export function DashboardPage() {
                 className="h-8 w-8 text-destructive"
                 aria-hidden="true"
               />
-              <h3 className="mt-3 text-sm font-semibold text-foreground">
+              <h2 role="alert" className="mt-3 text-sm font-semibold text-foreground">
                 Unable to load monitors
-              </h3>
+              </h2>
               <p className="mt-1 max-w-md text-sm text-muted-foreground">
                 {errorMessage}
               </p>
@@ -101,7 +93,7 @@ export function DashboardPage() {
                 onClick={() => void refetch()}
               >
                 <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                <span>{isFetching ? "Retrying..." : "Retry"}</span>
+                <span>{isFetching ? "Retrying…" : "Retry"}</span>
               </Button>
             </CardContent>
           </Card>

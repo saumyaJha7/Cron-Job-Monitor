@@ -1,3 +1,4 @@
+import { LoaderCircle } from "lucide-react";
 import { useEffect, useId } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
@@ -46,7 +47,7 @@ export function MonitorForm({
     control,
     handleSubmit,
     reset,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<MonitorFormValues>({
     resolver: zodResolver(monitorFormSchema),
     defaultValues,
@@ -55,6 +56,15 @@ export function MonitorForm({
   useEffect(() => {
     reset(defaultValues);
   }, [defaultValues, reset]);
+
+  useEffect(() => {
+    if (!isDirty || isSubmitting) return;
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault();
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [isDirty, isSubmitting]);
 
   const currentValues = useWatch({ control });
   const hasNormalizedChanges = (() => {
@@ -91,7 +101,7 @@ export function MonitorForm({
   const graceHelpId = `${formId}-grace-help`;
 
   return (
-    <form
+    <form autoComplete="off"
       onSubmit={(event) => void handleSubmit(onSubmit)(event)}
       className="mt-4 space-y-4"
       noValidate
@@ -109,7 +119,8 @@ export function MonitorForm({
         <Label htmlFor={nameId}>Monitor name</Label>
         <Input
           id={nameId}
-          placeholder="e.g. Database Backup"
+          placeholder="Database Backup…"
+          required autoComplete="off"
           aria-invalid={Boolean(errors.name)}
           aria-describedby={errors.name ? `${nameId}-error` : undefined}
           {...register("name")}
@@ -133,7 +144,7 @@ export function MonitorForm({
         <textarea
           id={descId}
           rows={2}
-          placeholder="Brief description of this scheduled job"
+          placeholder="Backs up the primary database…"
           aria-invalid={Boolean(errors.desc)}
           aria-describedby={errors.desc ? `${descId}-error` : undefined}
           className="flex w-full rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
@@ -152,7 +163,7 @@ export function MonitorForm({
 
       <div className="space-y-1.5">
         <Label htmlFor={intervalValueId}>Expected interval</Label>
-        <div className="grid grid-cols-[1fr_auto] gap-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
           <Input
             id={intervalValueId}
             type="number"
@@ -161,14 +172,14 @@ export function MonitorForm({
             inputMode="decimal"
             aria-invalid={Boolean(errors.intervalValue)}
             aria-describedby={
-              errors.intervalValue ? `${intervalValueId}-error` : undefined
+              errors.intervalValue ? `${intervalValueId}-error` : `${intervalValueId}-help`
             }
             {...register("intervalValue", { setValueAs: parseNumberInput })}
           />
           <select
             id={intervalUnitId}
             aria-label="Interval unit"
-            className="h-9 rounded-md border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
+            className="h-10 rounded-md border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
             {...register("intervalUnit")}
           >
             {INTERVAL_UNIT_OPTIONS.map((option) => (
@@ -178,6 +189,9 @@ export function MonitorForm({
             ))}
           </select>
         </div>
+        <p id={`${intervalValueId}-help`} className="text-xs text-muted-foreground">
+          How often should your job send a heartbeat?
+        </p>
         {errors.intervalValue && (
           <p
             id={`${intervalValueId}-error`}
@@ -204,8 +218,7 @@ export function MonitorForm({
           {...register("gracePeriod", { setValueAs: parseNumberInput })}
         />
         <p id={graceHelpId} className="text-xs text-muted-foreground">
-          Extra buffer time after an expected heartbeat before the monitor is
-          considered down.
+          Extra time allowed after a missed heartbeat before the monitor goes down.
         </p>
         {errors.gracePeriod && (
           <p
@@ -231,6 +244,7 @@ export function MonitorForm({
           type="submit"
           disabled={isSubmitting || (requireChanges && !hasNormalizedChanges)}
         >
+          {isSubmitting && <LoaderCircle className="motion-safe:animate-spin" size={16} aria-hidden="true" />}
           {isSubmitting ? submittingLabel : submitLabel}
         </Button>
       </DialogFooter>

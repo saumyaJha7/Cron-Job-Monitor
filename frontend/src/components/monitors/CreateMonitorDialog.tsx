@@ -96,7 +96,7 @@ export function CreateMonitorDialog({
           isSubmitting={createMutation.isPending}
           serverError={serverError}
           submitLabel="Create Monitor"
-          submittingLabel="Creating..."
+          submittingLabel="Creating…"
           onCancel={() => handleOpenChange(false)}
           onSubmit={handleSubmit}
         />

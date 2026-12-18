@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import type { Monitor } from "../../types/monitor.types";
-import { formatDuration, formatRelativeTime } from "../../utils/format";
+import { formatDuration, formatExactTimestamp, formatRelativeTime } from "../../utils/format";
 import { Card, CardContent } from "../ui/card";
 import { Skeleton } from "../ui/skeleton";
 import { MonitorActionsMenu } from "./MonitorActionsMenu";
@@ -18,7 +18,7 @@ export function MonitorCardList({
   onDelete,
 }: MonitorCardListProps) {
   return (
-    <div className="space-y-3 md:hidden">
+    <div className="space-y-3 lg:hidden">
       {monitors.map((monitor) => (
         <Card key={monitor._id}>
           <CardContent className="p-4">
@@ -26,7 +26,7 @@ export function MonitorCardList({
               <div className="min-w-0 flex-1">
                 <Link
                   to={`/monitors/${monitor._id}`}
-                  className="block truncate text-sm font-semibold text-foreground hover:underline no-underline"
+                  className="block [overflow-wrap:anywhere] text-sm font-semibold text-foreground hover:underline no-underline"
                 >
                   {monitor.name}
                 </Link>
@@ -61,9 +61,14 @@ export function MonitorCardList({
                 </dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">Last ping</dt>
+                <dt className="text-muted-foreground">Last heartbeat</dt>
                 <dd className="mt-0.5 font-medium text-foreground">
-                  {formatRelativeTime(monitor.lastPingedAt)}
+                  {monitor.lastPingedAt ? (
+                    <time dateTime={monitor.lastPingedAt} title={formatExactTimestamp(monitor.lastPingedAt)}>
+                      {formatRelativeTime(monitor.lastPingedAt)}
+                      <span className="sr-only"> {formatExactTimestamp(monitor.lastPingedAt)}</span>
+                    </time>
+                  ) : "Never"}
                 </dd>
               </div>
             </dl>
@@ -76,7 +81,7 @@ export function MonitorCardList({
 
 export function MonitorCardListSkeleton() {
   return (
-    <div className="space-y-3 md:hidden">
+    <div className="space-y-3 lg:hidden">
       {Array.from({ length: 3 }).map((_, index) => (
         <Card key={index}>
           <CardContent className="p-4">

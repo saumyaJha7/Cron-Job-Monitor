@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { Activity } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { Brand } from "./layout/Brand";
 import { signIn } from "../lib/auth-client";
 import { Button } from "./ui/button";
 import {
@@ -7,7 +9,6 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from "./ui/card";
 
 type Provider = "google" | "github";
@@ -17,6 +18,8 @@ interface AuthCardProps {
 }
 
 export function AuthCard({ initialError = null }: AuthCardProps) {
+  const [params] = useSearchParams();
+  const intent = params.get("create") === "1" ? "?create=1" : "";
   const [loadingProvider, setLoadingProvider] = useState<Provider | null>(null);
   const [error, setError] = useState<string | null>(initialError);
 
@@ -27,8 +30,8 @@ export function AuthCard({ initialError = null }: AuthCardProps) {
     try {
       const result = await signIn.social({
         provider,
-        callbackURL: `${window.location.origin}/dashboard`,
-        errorCallbackURL: `${window.location.origin}/login`,
+        callbackURL: `${window.location.origin}/dashboard${intent}`,
+        errorCallbackURL: `${window.location.origin}/login${intent}`,
       });
 
       if (result?.error) {
@@ -49,16 +52,13 @@ export function AuthCard({ initialError = null }: AuthCardProps) {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
-      <Card className="w-full max-w-md">
-        <CardHeader className="space-y-2 pb-4">
-          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <Activity className="h-4 w-4" aria-hidden="true" />
-            <span>Cron Job Monitor</span>
-          </div>
-          <CardTitle className="text-xl">Sign in to your account</CardTitle>
+    <main className="auth-bg flex min-h-dvh flex-col items-center justify-center gap-6 px-4 py-12">
+      <Brand />
+      <Card className="w-full max-w-[420px] p-2 shadow-sm">
+        <CardHeader className="space-y-3 pb-6">
+          <h1 className="text-2xl font-bold">Sign in to Cron Job Monitor</h1>
           <CardDescription>
-            Manage scheduled job monitors and track heartbeat health.
+            {intent ? "Sign in to create your first monitor." : "Check job health, heartbeats, and incident history."}
           </CardDescription>
         </CardHeader>
 
@@ -74,33 +74,36 @@ export function AuthCard({ initialError = null }: AuthCardProps) {
 
           <Button
             variant="outline"
-            className="w-full"
+            className="h-12 w-full"
             disabled={loadingProvider !== null}
             onClick={() => void handleSocialSignIn("google")}
           >
             <GoogleIcon />
             <span>
               {loadingProvider === "google"
-                ? "Redirecting to Google..."
+                ? "Redirecting to Google…"
                 : "Continue with Google"}
             </span>
           </Button>
 
           <Button
             variant="outline"
-            className="w-full"
+            className="h-12 w-full"
             disabled={loadingProvider !== null}
             onClick={() => void handleSocialSignIn("github")}
           >
             <GitHubIcon />
             <span>
               {loadingProvider === "github"
-                ? "Redirecting to GitHub..."
+                ? "Redirecting to GitHub…"
                 : "Continue with GitHub"}
             </span>
           </Button>
         </CardContent>
       </Card>
+      <Link className="inline-flex items-center gap-2 rounded-md bg-background p-3 text-sm font-semibold hover:underline" to="/">
+        <ArrowLeft size={16} aria-hidden="true" /> Back to home
+      </Link>
     </main>
   );
 }

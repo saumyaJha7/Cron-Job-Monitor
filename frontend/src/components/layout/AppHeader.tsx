@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { Activity, LogOut } from "lucide-react";
+import { Brand } from "./Brand";
+import { LogOut } from "lucide-react";
 import { signOut, useSession } from "../../lib/auth-client";
 import { Button } from "../ui/button";
 
@@ -34,23 +35,19 @@ export function AppHeader() {
 
   return (
     <header className="border-b border-border bg-card">
-      <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
+      <div className="workspace flex min-h-17 items-center justify-between gap-2">
         <div className="flex items-center gap-6 min-w-0">
-          <Link
-            to="/dashboard"
-            className="flex items-center gap-2 font-semibold text-sm text-foreground no-underline shrink-0"
-          >
-            <Activity className="h-4 w-4 text-foreground" aria-hidden="true" />
-            <span>Cron Job Monitor</span>
-          </Link>
+          <a href="#workspace" className="skip">Skip to content</a>
+          <Brand to="/dashboard" />
 
           <nav aria-label="Primary navigation" className="hidden sm:flex items-center gap-4">
             <Link
+              aria-current={location.pathname === "/dashboard" ? "page" : undefined}
               to="/dashboard"
               className={
                 location.pathname === "/dashboard"
-                  ? "text-sm font-medium text-foreground no-underline"
-                  : "text-sm text-muted-foreground hover:text-foreground no-underline"
+                  ? "rounded-md bg-primary/10 px-3 py-2 text-sm font-semibold text-primary"
+                  : "rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted"
               }
             >
               Monitors
@@ -64,13 +61,14 @@ export function AppHeader() {
               {user.image ? (
                 <img
                   src={user.image}
-                  alt={user.name || user.email || "User avatar"}
+                  alt=""
+                  width={28} height={28}
                   className="h-7 w-7 rounded-full border border-border object-cover shrink-0"
                   referrerPolicy="no-referrer"
                 />
               ) : (
                 <div
-                  className="flex h-7 w-7 items-center justify-center rounded-full border border-border bg-muted text-xs font-medium text-foreground shrink-0"
+                  className="flex h-7 w-7 items-center justify-center rounded-full border border-border bg-primary/10 text-primary text-xs font-medium text-foreground shrink-0"
                   aria-hidden="true"
                 >
                   {initials}
@@ -91,7 +89,7 @@ export function AppHeader() {
           >
             <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">
-              {signingOut ? "Signing out..." : "Sign out"}
+              {signingOut ? "Signing out…" : "Sign out"}
             </span>
           </Button>
         </div>

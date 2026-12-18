@@ -1,3 +1,4 @@
+import { Activity, CircleCheck, CircleMinus, Clock3 } from "lucide-react";
 import type { Monitor } from "../../types/monitor.types";
 import { Card, CardContent } from "../ui/card";
 import { Skeleton } from "../ui/skeleton";
@@ -22,31 +23,23 @@ export function MonitorSummary({ monitors }: MonitorSummaryProps) {
   }
 
   const stats = [
-    { label: "Total", value: monitors.length, dotClass: "bg-foreground/60" },
-    { label: "Healthy", value: healthy, dotClass: "bg-emerald-500" },
-    { label: "Down", value: down, dotClass: "bg-red-500" },
-    { label: "Pending", value: pending, dotClass: "bg-amber-500" },
-  ];
+    ["Total monitors", monitors.length, Activity, "text-primary"],
+    ["Healthy", healthy, CircleCheck, "healthy"],
+    ["Down", down, CircleMinus, "down"],
+    ["Pending", pending, Clock3, "pending"],
+  ] as const;
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      {stats.map((item) => (
-        <Card key={item.label}>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-              <span
-                className={`h-2 w-2 rounded-full ${item.dotClass}`}
-                aria-hidden="true"
-              />
-              <span>{item.label}</span>
-            </div>
-            <div className="mt-2 text-2xl font-semibold tracking-tight text-foreground">
-              {item.value}
-            </div>
-          </CardContent>
-        </Card>
+    <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4">
+      {stats.map(([label, count, Icon, color]) => (
+        <div key={label} className="bg-card p-4 sm:p-5">
+          <dt className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+            <Icon size={17} className={color} aria-hidden="true" />{label}
+          </dt>
+          <dd className={`mt-2 text-3xl font-bold tracking-tight ${label === "Down" && count ? "down" : ""}`}>{count.toLocaleString()}</dd>
+        </div>
       ))}
-    </div>
+    </dl>
   );
 }
 

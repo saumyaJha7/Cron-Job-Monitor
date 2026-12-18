@@ -125,7 +125,7 @@ export function EditMonitorDialog({
             isSubmitting={updateMutation.isPending}
             serverError={serverError}
             submitLabel="Save Changes"
-            submittingLabel="Saving..."
+            submittingLabel="Saving…"
             requireChanges
             onCancel={() => handleOpenChange(false)}
             onSubmit={handleSubmit}
