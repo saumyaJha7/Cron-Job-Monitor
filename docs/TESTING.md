@@ -32,7 +32,7 @@ The database test intercepts completed Mongoose queries and uses promises to pau
 
 Scoped method replacements inject failures and restore the originals. Expect sanitized errors for deliberately failed writes. Verify down survives a failed insert, healthy survives a failed resolution and the next scan repairs each case. Legacy, stale and pending records are seeded only in the disposable database. Test both cleanup directions, including the inaccessible orphan left after an incident cleanup failure.
 
-## Results from this implementation
+## Earlier incident and heartbeat checks
 
 The final opt-in run passed both test files with 81 assertions and no failures. Default mode passed the mutex test and skipped the database suite as intended.
 
@@ -41,3 +41,45 @@ The final opt-in run passed both test files with 81 assertions and no failures. 
 - An initial 90-second integration run timed out and another stalled on the promise matcher. The test now captures the duplicate error directly. An additional mock returned a rejected promise where Mongoose expects a chainable query. It now throws synchronously at that boundary. Temporary databases from interrupted runs were removed.
 - A temporary Playwright Core harness ran the production frontend in headless Chrome on isolated ports after the default API port was occupied. It exercised Better Auth callbacks with simulated GitHub responses, reload, sign-out and sign-in, creation, editing, cancellation, deletion, heartbeat refresh, delayed and failed requests, retry, two downtime/recovery cycles per viewport, and database cleanup. Full flows used 1440 and 375 CSS pixels. Additional details-page overflow checks used 320, 390, 430, 640, 768 and 1024 pixels. The harness used a 650 ms scan delay. Browser automation was temporary and is not a package dependency.
 - Live Google and GitHub sign-in, physical mobile devices, long-term expiration, forced process crashes and production index inspection were outside these isolated checks. No claim of multi-process serialization is made.
+
+## Redesigned UI regression checks
+
+### Latest 50 receipts
+
+Use a disposable monitor with the default five-minute interval. Keep the details page open and send requests from a separate test client. Avoid printing the private URL or recording it in screenshots.
+
+1. Send two POSTs separately. Require HTTP 200 for both. After each, read the owner-only heartbeat API and save the newest record ID. These give two distinct boundaries for the cutoff.
+2. Send seven batches of seven parallel POSTs to that same URL. Wait for each batch before starting the next. Require all 49 responses to return 200. Do not retry ambiguous writes when testing this exact count.
+3. Check that the unrefreshed page still shows empty history. Click **Refresh** and wait for the three requests to settle.
+4. Compare the response at `GET /api/monitor/:id/heartbeats` with the rendered list. Expect 50 distinct IDs in nonincreasing receipt order. The first ID must be absent and the second must be the last row. The newest timestamp should equal the monitor's `lastPingedAt`.
+5. Compare every receipt's ISO timestamp to its list item's `time[datetime]` in order. Check for 50 Received labels and 50 timeline marks. Marks can overlap for simultaneous events.
+6. Scroll to the oldest row at 360, 390, 768, 1024 and 1440 CSS pixels. Check document width against viewport width. Finish by deleting the monitor and verifying the 404 response for its history.
+
+### Browser test environment
+
+The temporary Playwright Core harness used the production frontend build on port 33082, the Express API on port 33081, an isolated MongoDB database, the real worker with a one-second delay and separate browser contexts. The test substituted GitHub provider responses, then used Better Auth for callback processing and session cookies. No provider credentials were used in this browser matrix.
+
+The workflow exercised the interactive demo, protected-route redirect, sign-in, reload, monitor creation, the receipt cutoff above, detection after reducing the interval, recovery after a new signal, editing, deletion and sign-out. Signed-out API requests returned 401. The test ran on Windows. WebKit engine coverage is distinct from Safari on Apple hardware.
+
+### Browser results
+
+| Browser or engine | UI workflow | 51 signals and latest 50 | Width checks |
+| --- | --- | --- | --- |
+| Chrome 159.0.8154.112 | Passed | Passed | Passed |
+| Firefox 162.0.1 | Passed | Passed | Passed |
+| WebKit 27.2 | Passed | Passed | Passed |
+| Edge 159.0.4402.55 | Passed | Passed | Passed |
+
+The first WebKit attempt stopped because its Playwright adapter rejected a synthetic HTTP 302. Changing the temporary provider fixture to return a page that navigated to the same callback fixed the harness. WebKit and Edge passed with this fixture. The redirect compatibility issue required no application change. The interrupted high-volume check from the redesign was successfully repeated in all four browsers. Temporary databases were removed. Frontend lint and the TypeScript/Vite build passed.
+
+### Live OAuth procedure
+
+Use the local frontend on port 5173 and API on port 3000 with matching trusted origins and registered callback URLs. In separate clean browser sessions, select Google and GitHub. Complete the provider prompts manually with an authorized test account. Require a return to the dashboard, a persistent session after reload, successful sign-out and a redirect to login when reopening the protected dashboard. Reaching a provider page alone verifies only the outbound leg. Never save callback URLs, authorization codes, tokens or cookies in results.
+
+**Live result — incomplete.** The local app opened the real Google and GitHub authorization pages in separate interactive Chrome contexts. Both five-minute waits ended on the provider domains without an authenticated return. The test windows closed. Account authentication and consent require the account holder. Successful live callbacks, session persistence and logout remain unverified for both providers. The browser matrix above used a simulated provider.
+
+### OAuth cancellation
+
+In clean Chrome sessions on the local development ports, intercept each outbound authorization navigation and simulate a provider return with the original state and an access_denied error. Keep the actual local Better Auth callback and login UI. Begin at `/login?create=1`.
+
+Both providers used the expected callback paths. The UI originally showed a raw error code. After the message change, both cases passed the retry guidance assertion, retained the creation flag, enabled the sign-in button again and returned 401 from the monitor API. These were simulated denials. No successful token exchange is implied.

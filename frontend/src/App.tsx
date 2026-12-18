@@ -15,6 +15,9 @@ function getCallbackErrorFromUrl(): string | null {
   if (!error) {
     return null;
   }
+  if (error === "access_denied") {
+    return "Sign-in wasn’t completed. Try again or choose another provider.";
+  }
   const description = params.get("error_description");
   return description ? `${error}: ${description}` : `OAuth error: ${error}`;
 }

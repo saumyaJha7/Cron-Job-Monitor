@@ -25,9 +25,9 @@ The temporary axe-core checks reported no violations under the selected WCAG 2.0
 - Tested the public page, create dialog, monitor list and details at 360, 390, 768, 1024 and 1440 CSS pixels. Checked for horizontal overflow. The complete browser workflows ran at 390 and 1440 pixels.
 - Verified setup links, section navigation, demo miss, recovery and reset, OAuth callback with simulated provider, session reload, form validation, CRUD, masked reveal and copy, manual refresh, delayed and failed requests, retry, logout, restricted navigation and two incident cycles. Checked that demo interactions made no monitor or ingestion requests.
 - Inspected populated and empty states, loading, failures, pending, healthy and down monitors, sign-in and creation, edit and deletion dialogs. A mobile test initially targeted the hidden desktop link. The corrected check uses the visible link role.
-- A desktop run confirmed 51 accepted signals produced 50 displayed receipts. A repeat hit a MongoDB DNS failure during the burst. After cleanup, shorter full-flow runs used four receipts before the downtime checks.
+- A desktop run confirmed 51 accepted signals produced 50 displayed receipts. A repeat hit a MongoDB DNS failure during the burst. After cleanup, shorter full-flow runs used four receipts before the downtime checks. The [cross-browser rerun](../TESTING.md#browser-results) subsequently passed the complete 51-signal cutoff test in Chrome, Firefox, WebKit and Edge.
 - Frontend lint, TypeScript and the Vite build passed. Backend type checking and the opt-in MongoDB suite passed with 81 assertions. The isolated databases were removed.
 
 ## Limits
 
-Automated checks cannot verify the full assistive experience. Physical phones, screen-reader speech, live Google and GitHub login, cross-browser behavior and production crawler handling remain unverified. Test with keyboard navigation, screen readers, zoom and real provider credentials before a production release.
+Automated checks cannot verify the full assistive experience. Physical phones, screen-reader speech, Safari on Apple hardware and production crawler handling remain unverified. See [live OAuth verification](../TESTING.md#live-oauth-procedure) for provider coverage. Test with keyboard navigation, screen readers, zoom and real provider credentials before a production release.
