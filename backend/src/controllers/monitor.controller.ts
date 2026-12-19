@@ -203,6 +203,7 @@ export async function getMonitors(
       .select("-secretToken -__v -userId")
       .sort({ createdAt: -1 });
 
+    res.setHeader("Cache-Control", "no-store");
     res.status(200).json({
       success: true,
       data: monitors.map(serializeMonitorSummary),
@@ -334,6 +335,7 @@ export async function updateMonitor(
       return;
     }
 
+    res.setHeader("Cache-Control", "no-store");
     res.status(200).json({
       success: true,
       message: "Monitor updated successfully",

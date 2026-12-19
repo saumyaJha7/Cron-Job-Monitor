@@ -2,6 +2,7 @@ import dotenv from "dotenv";
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { authClient, authDb } from "./db.ts";
+import { normalizeOrigin } from "../utils/redact.ts";
 
 dotenv.config({
   path: new URL("../../.env", import.meta.url),
@@ -20,9 +21,9 @@ function getTrustedOrigins(): string[] {
       continue;
     }
     for (const origin of raw.split(",")) {
-      const trimmed = origin.trim();
-      if (trimmed) {
-        origins.add(trimmed);
+      const normalized = normalizeOrigin(origin);
+      if (normalized) {
+        origins.add(normalized);
       }
     }
   }

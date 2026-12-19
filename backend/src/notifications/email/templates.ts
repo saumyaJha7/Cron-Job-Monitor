@@ -13,7 +13,7 @@ function utc(value: string) {
 }
 
 function message(data: NotificationEvent["data"], origin: string, status: string, summary: string, extra: string[]) {
-  const name = data.monitorName.replace(/[\p{Cc}\u2028\u2029]+/gu, " ");
+  const name = data.monitorName.replace(/[\p{Cc}\u2028\u2029]+/gu, " ").trim();
   const subject = `[${status}] ${name}`;
   const link = new URL("/monitors/" + data.monitorId, origin).href;
   const details = [

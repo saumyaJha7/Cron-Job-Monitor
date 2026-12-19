@@ -1,4 +1,10 @@
 import mongoose, { Schema, type InferSchemaType } from "mongoose";
+import {
+  MAX_DESC_LENGTH,
+  MAX_GRACE_PERIOD_SECONDS,
+  MAX_INTERVAL_SECONDS,
+  MAX_NAME_LENGTH,
+} from "../validators/monitor.validator.ts";
 
 const MONITOR_STATUSES = ["pending", "healthy", "down"] as const;
 
@@ -14,17 +20,20 @@ const monitorSchema = new Schema(
       type: String,
       required: true,
       trim: true,
+      maxlength: MAX_NAME_LENGTH,
     },
 
     desc: {
       type: String,
       trim: true,
+      maxlength: MAX_DESC_LENGTH,
     },
 
     interval: {
       type: Number,
       required: true,
       min: 1,
+      max: MAX_INTERVAL_SECONDS,
       validate: {
         validator: Number.isInteger,
         message: "{PATH} must be an integer.",
@@ -35,6 +44,7 @@ const monitorSchema = new Schema(
       type: Number,
       default: 60,
       min: 0,
+      max: MAX_GRACE_PERIOD_SECONDS,
       validate: {
         validator: Number.isInteger,
         message: "{PATH} must be an integer.",

@@ -1,15 +1,24 @@
-# backend
+# Backend
 
-To install dependencies:
+Express + Bun backend for **Cron Job Monitor**.
+
+## Setup
+
+1. Install dependencies:
 
 ```bash
 bun install
 ```
 
-To run:
+2. Copy `.env.example` to `.env` and configure MongoDB, Better Auth, OAuth credentials (optional), and notification settings (optional).
+
+## Scripts
 
 ```bash
-bun run index.ts
+bun run dev        # Watch mode (src/index.ts)
+bun run start      # Start server (src/index.ts)
+bun run typecheck  # TypeScript check (tsc --noEmit)
+bun test           # Unit tests (MongoDB & Redis tests are opt-in)
 ```
 
-This project was created using `bun init` in bun v1.3.14. [Bun](https://bun.com) is a fast all-in-one JavaScript runtime.
+For full architecture, testing, and deployment documentation, see [docs/README.md](../docs/README.md).

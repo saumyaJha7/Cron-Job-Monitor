@@ -4,6 +4,7 @@ import { Incident } from "../models/incident.model.ts";
 import { withMonitorLock } from "../utils/monitor-lock.ts";
 import { recordDowntime, tryReconcileIncident } from "../services/incident.service.ts";
 import { Monitor } from "../models/monitor.model.ts";
+import { redactSensitive } from "../utils/redact.ts";
 
 const DEFAULT_MONITOR_CHECK_INTERVAL_MS = 10_000;
 const MAX_TIMER_DELAY_MS = 2_147_483_647;
@@ -12,12 +13,6 @@ let isRunning = false;
 let scheduledTimer: ReturnType<typeof setTimeout> | null = null;
 let activeScanPromise: Promise<void> | null = null;
 let stopPromise: Promise<void> | null = null;
-
-function redactSensitive(message: string): string {
-  return message
-    .replace(/\b[a-f0-9]{64}\b/gi, "[REDACTED]")
-    .replace(/mongodb(\+srv)?:\/\/[^\s]+/gi, "[REDACTED_URI]");
-}
 
 /**
  * Reads and validates MONITOR_CHECK_INTERVAL_MS within Node.js's supported 32-bit timer range.
@@ -49,7 +44,29 @@ export function getMonitorCheckIntervalMs(): number {
   return parsed;
 }
 
-function overdue(now: Date) {
+/**
+ * Pure deadline evaluator matching the MongoDB strict greater-than rule:
+ * currentTime > lastPingedAt + (interval + gracePeriod) * 1000
+ */
+export function isMonitorOverdue(
+  monitor: {
+    status: string;
+    lastPingedAt: Date | null;
+    interval: number;
+    gracePeriod: number;
+  },
+  currentTime: Date,
+): boolean {
+  if (monitor.status !== "healthy" || !monitor.lastPingedAt) {
+    return false;
+  }
+  const deadlineMs =
+    monitor.lastPingedAt.getTime() +
+    (monitor.interval + monitor.gracePeriod) * 1000;
+  return currentTime.getTime() > deadlineMs;
+}
+
+export function buildOverdueFilter(now: Date) {
   return {
     status: "healthy" as const,
     lastPingedAt: { $ne: null },
@@ -66,14 +83,14 @@ function overdue(now: Date) {
 }
 
 async function detectDowntime(id: string) {
-  const monitor = await Monitor.findOne({ _id: id, ...overdue(new Date()) })
+  const monitor = await Monitor.findOne({ _id: id, ...buildOverdueFilter(new Date()) })
     .select("status statusChangedAt userId notificationsEnabled name interval gracePeriod").lean();
   if (!monitor) return;
 
   await tryReconcileIncident(monitor);
   const detectedAt = new Date();
   const result = await Monitor.updateOne(
-    { _id: id, ...overdue(detectedAt) },
+    { _id: id, ...buildOverdueFilter(detectedAt) },
     { $set: { status: "down", statusChangedAt: detectedAt } },
   );
   if (result.modifiedCount) {
@@ -99,7 +116,7 @@ async function processCandidates(ids: Iterable<string>, operation: (id: string) 
 }
 
 export async function checkMonitors(currentTime: Date = new Date()) {
-  const candidates = await Monitor.find(overdue(currentTime)).select("_id").lean();
+  const candidates = await Monitor.find(buildOverdueFilter(currentTime)).select("_id").lean();
   await processCandidates(candidates.map(({ _id }) => String(_id)), detectDowntime);
 
   const [down, open] = await Promise.all([

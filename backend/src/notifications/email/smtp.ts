@@ -33,7 +33,10 @@ export function smtpProvider(config: NotificationConfig): EmailProvider {
     async send(message) {
       try {
         const result = await transporter.sendMail({ ...message, from: config.SMTP_FROM });
-        if (result.accepted.length !== 1 || result.accepted[0] !== message.to) {
+        if (
+          result.accepted.length !== 1 ||
+          String(result.accepted[0]).toLowerCase() !== message.to.toLowerCase()
+        ) {
           throw new Error("No acceptance");
         }
       } catch (error) {

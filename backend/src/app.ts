@@ -10,6 +10,7 @@ import { pingMongoose } from "./config/mongoose.ts";
 import heartbeatRouter from "./routes/heartbeat.routes.ts";
 import monitorRouter from "./routes/monitor.routes.ts";
 import userRouter from "./routes/user.routes.ts";
+import { normalizeOrigin, redactSensitive } from "./utils/redact.ts";
 
 const MUTATION_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
@@ -25,9 +26,9 @@ function getAllowedOrigins(): Set<string> {
       continue;
     }
     for (const origin of raw.split(",")) {
-      const trimmed = origin.trim();
-      if (trimmed) {
-        origins.add(trimmed);
+      const normalized = normalizeOrigin(origin);
+      if (normalized) {
+        origins.add(normalized);
       }
     }
   }
@@ -88,7 +89,14 @@ function verifyTrustedOrigin(
 }
 
 const app = express();
+app.disable("x-powered-by");
 const authHandler = toNodeHandler(auth);
+
+app.use((_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  next();
+});
 
 app.use((req, res, next) => {
   const origin = req.headers.origin;
@@ -173,7 +181,11 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     return;
   }
 
-  console.error("Unhandled request error:", err);
+  const safeError =
+    err instanceof Error
+      ? `${err.name}: ${redactSensitive(err.message)}`
+      : "Unknown error";
+  console.error("Unhandled request error:", safeError);
 
   if (res.headersSent) {
     return;
