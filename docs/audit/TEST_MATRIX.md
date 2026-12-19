@@ -1,0 +1,40 @@
+# Test Matrix
+
+Status legend: **Passed** (verified in this audit), **Manual verification required** (requires live OAuth, real SMTP, or human browser/visual check), **Blocked** (unavailable tooling/credentials), **Failed**, **Not run**.
+
+| Test ID | Feature | Scenario | Expected | Actual | Status |
+|---|---|---|---|---|---|
+| TM-001 | Auth | Unauthenticated request to `/api/monitor/:id/incidents` | HTTP `401` | Confirmed in `incidents.test.js` | Passed (Automated DB) |
+| TM-002 | Auth / BOLA | Stranger requests owner's monitor, incidents, PATCH, DELETE | HTTP `404` (no existence leak) | Confirmed in `incidents.test.js` | Passed (Automated DB) |
+| TM-003 | Auth / Session | `GET /api/me` omits raw session `token` and sets `Cache-Control: no-store` | No `token` field, `no-store` header | Updated in `user.routes.ts`; live curl check pending | Manual verification required |
+| TM-004 | Auth / OAuth | Live Google OAuth login, reload, logout, protected redirect | Full callback completes, session persists | Not executable without account holder credentials | Manual verification required |
+| TM-005 | Auth / OAuth | Live GitHub OAuth login, reload, logout, protected redirect | Full callback completes, session persists | Not executable without account holder credentials | Manual verification required |
+| TM-006 | CRUD | Create monitor defaults (`pending`, `lastPingedAt: null`, `gracePeriod: 60`, `notificationsEnabled: true`, 64-hex token) | Valid created response with `heartbeatUrl` | Confirmed in `stabilization.test.ts` + `incidents.test.js` | Passed (Automated) |
+| TM-007 | CRUD Validation | Empty/whitespace name, zero/negative/fractional interval, negative/fractional grace, extra fields (`userId`, `status`, `secretToken`, `to`), empty PATCH | Rejected (`400` / Zod fail) | Confirmed in `stabilization.test.ts` + `incidents.test.js` | Passed (Automated) |
+| TM-008 | CRUD Validation (AUD-001) | Oversized `interval` (`1e13`, `>1y`), `gracePeriod` (`>30d`), `name` (`>120`), `desc` (`>500`) | Rejected on backend & frontend schemas | Confirmed in `stabilization.test.ts` + frontend `bun -e` probe | Passed (Automated) |
+| TM-009 | CRUD | Invalid ObjectId (`bad`, 12-char non-hex `abcdefghijkl`) | HTTP `400` | Confirmed in `stabilization.test.ts` + `incidents.test.js` | Passed (Automated) |
+| TM-010 | CRUD | `notificationsEnabled` legacy monitor missing field reads as `true` | Defaults to `true` | Confirmed in `incidents.test.js` | Passed (Automated DB) |
+| TM-011 | CRUD | Delete monitor removes heartbeats and incidents; heartbeat URL returns `404` | Cleanup best-effort; deleted token rejected | Confirmed in `incidents.test.js` | Passed (Automated DB) |
+| TM-012 | Heartbeat | `pending -> healthy` on first ping; no recovery notification | `statusChangedAt === lastPingedAt`, 0 jobs | Confirmed in `incidents.test.js` | Passed (Automated DB) |
+| TM-013 | Heartbeat | Concurrent heartbeats use `$max`; `statusChangedAt` unchanged on healthy repeat | No timestamp regression, 0 duplicate recovery jobs | Confirmed in `incidents.test.js` | Passed (Automated DB) |
+| TM-014 | Heartbeat | Primary `Monitor.updateOne` failure returns `500`; `Heartbeat.create` failure still returns `200` | Primary failure fails request; history failure succeeds | Confirmed in `incidents.test.js` | Passed (Automated DB) |
+| TM-015 | Heartbeat | `GET /api/heartbeat/:secretToken` cannot mutate state | HTTP `404` | Route registered as `POST` only; manual curl in guide | Manual verification required |
+| TM-016 | Worker | Strict `>` deadline boundary (`10:04:59`, `10:05:00`, `10:05:59`, `10:06:00` healthy; `10:06:01` down) and zero grace | Exact boundary match | Confirmed in `stabilization.test.ts` (`isMonitorOverdue` + `buildOverdueFilter`) | Passed (Automated Unit) |
+| TM-017 | Worker | `MONITOR_CHECK_INTERVAL_MS` validation (default 10s, invalid/overflow rejected) | Throws on invalid values | Confirmed in `stabilization.test.ts` | Passed (Automated Unit) |
+| TM-018 | Concurrency | Mutex key normalization, isolation, error release, FIFO ordering, map cleanup | `activeMonitorLockCount() === 0` after completion | Confirmed in `monitor-lock.test.ts` + `incidents.test.js` | Passed (Automated) |
+| TM-019 | Concurrency | Races: ping after candidate selection, interval edit after candidate selection, scan during token lookup, recovery during transition, delete during transition/lookup | No stale overwrite, no orphan open incident, deleted monitor not recreated | Confirmed in `incidents.test.js` | Passed (Automated DB) |
+| TM-020 | Indexes | Incident compound `{ monitorId: 1, startedAt: -1 }` and partial unique `{ monitorId: 1 }` where `resolvedAt: null` | Present in MongoDB; duplicate open insert returns `11000` | Confirmed in `incidents.test.js` against live Atlas isolated DB | Passed (Automated DB) |
+| TM-021 | History API | Incident history returns latest 50 rows descending with only `_id`, `startedAt`, `resolvedAt` | Exact 50 rows, sorted, projected | Confirmed in `incidents.test.js` | Passed (Automated DB) |
+| TM-022 | Reconciliation | Failed `Incident.create` and failed `Incident.findOneAndUpdate` repaired on next scan without replaying notifications | Missing incident created; open incident resolved; 0 replayed jobs | Confirmed in `incidents.test.js` | Passed (Automated DB) |
+| TM-023 | Notifications | Config validation (defaults, TLS enforcement on 465/587, backoff overflow, retention options) | Invalid configs throw; defaults match spec | Confirmed in `notifications.test.ts` | Passed (Automated Unit) |
+| TM-024 | Notifications | Producer skips missing/unverified/invalid owner & disabled preference; contains lookup/queue errors | `attempts === 0` for ineligible; errors contained | Confirmed in `notifications.test.ts` | Passed (Automated Unit) |
+| TM-025 | Notifications | Payload validation, HTML escaping, CR/LF stripping & trim, UTC timestamps, dashboard link, no heartbeat URL | Strict Zod envelope; safe multipart email | Confirmed in `notifications.test.ts` + `stabilization.test.ts` | Passed (Automated Unit) |
+| TM-026 | Notifications / SMTP | `smtpFailure` classification, private error text, case-insensitive recipient acceptance | Only clear 5xx `5.1.1/2/6` `RCPT TO` permanent; stub accepted | Confirmed in `notifications.test.ts` + `stabilization.test.ts` | Passed (Automated Unit) |
+| TM-027 | BullMQ / Redis | Offline Redis rejects promptly and closes before first readiness | Rejects `"Redis unavailable"` without hanging | Confirmed in `notifications.test.ts` | Passed (Automated Unit) |
+| TM-028 | BullMQ / Redis | Real Redis 7.4.11: dedupe by job ID, retry, exhaustion, invalid job ID (`attemptsMade === 1`), graceful drain | All assertions pass; `appendonly=yes`, `noeviction` | Confirmed against isolated Docker Redis (`cron_audit_checks`) | Passed (Automated Integration) |
+| TM-029 | Notifications / SMTP | Real external SMTP acceptance & inbox receipt | Email arrives in real inbox | Requires real SMTP credentials | Manual verification required |
+| TM-030 | Security | Secret redaction (`redactSensitive`) & origin normalization (`normalizeOrigin`) | Tokens & URIs redacted; trailing slashes stripped | Confirmed in `stabilization.test.ts` | Passed (Automated Unit) |
+| TM-031 | Security | Tracked file secret scan & `bun audit` (backend & frontend) | No committed secrets; 0 vulnerabilities | `git ls-files`, `git grep`, `bun audit` clean | Passed (Automated) |
+| TM-032 | Frontend Build | TypeScript check (`tsc -b`), Oxlint, Vite production build | 0 errors, 0 warnings, dist built | Confirmed post-fix | Passed (Automated) |
+| TM-033 | Frontend E2E & A11y | Interactive browser journey, polling cadence, 375/768/1024/1440px responsive & keyboard check | Full UX works without overflow or console errors | Not re-run in browser during this audit (see `MANUAL_VERIFICATION.md`) | Manual verification required |
+| TM-034 | Ops | Redis container stop/start outage recovery with live Express app | Core monitoring continues; fresh jobs resume after restart | Documented in `MANUAL_VERIFICATION.md` section 5 | Manual verification required |

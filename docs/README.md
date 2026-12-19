@@ -8,5 +8,6 @@
 4. Reproduce the checks in [testing](TESTING.md).
 5. Explore the [interface design and accessibility audit](design/README.md).
 6. Review [limits and future work](KNOWN_LIMITATIONS.md) before changing deployment topology.
+7. Review the [MVP stabilization audit](audit/README.md) and [interview preparation guide](INTERVIEW_PREPARATION.md).
 
 [Existing assistance records](CODE0_USAGE.md) are separate from this implementation. Codex assisted with the incident feature. For independent Code0 review, ask it to trace a rejected lock operation or critique stale incident repair and record only work actually performed.
