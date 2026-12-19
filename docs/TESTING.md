@@ -13,7 +13,7 @@ bun test
 Remove-Item Env:RUN_INCIDENT_DB_TESTS
 ```
 
-The first test command runs the mutex test and skips database work by default. The opt-in suite creates a random inc_ database and checks its name before dropping it in finally. A hard interruption can bypass cleanup. Run in a separate test process. The suite checks real anonymous rejection, then substitutes test session identities for owner and stranger. It never starts the recurring worker. It invokes the same scan directly.
+The first test command runs the mutex and notification checks and skips MongoDB and Redis integration by default. The opt-in suite creates a random inc_ database and checks its name before dropping it in finally. A hard interruption can bypass cleanup. Run in a separate test process. The suite checks real anonymous rejection, then substitutes test session identities for owner and stranger. It never starts the recurring worker. It invokes the same scan directly.
 
 From frontend run `bun run lint` and `bun run build`. There is no dedicated backend build script. The command above checks bundling with package imports external.
 
@@ -138,3 +138,41 @@ Use the local frontend on port 5173 and API on port 3000 with matching trusted o
 In clean Chrome sessions on the local development ports, intercept each outbound authorization navigation and simulate a provider return with the original state and an access_denied error. Keep the actual local Better Auth callback and login UI. Begin at `/login?create=1`.
 
 Both providers used the expected callback paths. The UI originally showed a raw error code. After the message change, both cases passed the retry guidance assertion, retained the creation flag, enabled the sign-in button again and returned 401 from the monitor API. These were simulated denials. No successful token exchange is implied.
+
+## Notification checks
+
+Use a dedicated Redis instance and a disposable MongoDB test environment. Do not use production queues. Run from the repository root in PowerShell with Docker Desktop running.
+
+```powershell
+$env:REDIS_HOST_PORT = "36379"
+docker compose -p cron_notification_checks up -d --wait redis
+docker compose -p cron_notification_checks exec -T redis redis-cli CONFIG GET appendonly maxmemory-policy
+Set-Location backend
+bun run typecheck
+bun build src/index.ts --target=bun --packages=external --outfile=$env:TEMP/incident-build.js
+bun test
+$env:TEST_REDIS_URL = "redis://127.0.0.1:36379"
+$env:RUN_INCIDENT_DB_TESTS = "1"
+bun test
+Remove-Item Env:RUN_INCIDENT_DB_TESTS,Env:TEST_REDIS_URL
+Set-Location ..
+docker compose -p cron_notification_checks stop redis
+Remove-Item Env:REDIS_HOST_PORT
+```
+
+[Notification tests](../backend/tests/notifications.test.ts) use injected owners and providers, a local SMTP 421 response and an unavailable loopback Redis endpoint. The opt-in worker suite generates a random prefix, uses short test-only retry delays and removes just its own queue. It covers duplicate IDs before and after completion, temporary failure, exhaustion, invalid IDs, sanitized failure text and shutdown during processing. [Incident tests](../backend/tests/incidents.test.js) use real MongoDB with mocked sessions and enqueue failures. They check quiet first and repeated receipts, repeated scans, races, legacy defaults, preference ownership, repair and continued monitoring after publication failures.
+
+### Controlled browser and delivery check
+
+1. Follow [setup](features/notifications.md) against isolated services. Use a verified test identity and an authenticated SMTP capture server with no external relay. For a loopback receiver on a nonstandard port, configure test credentials and disable required STARTTLS only for that local test. Keep the server's captured messages private.
+2. Create a short-interval disposable monitor. Check that the email checkbox starts checked. Send a first heartbeat and expect healthy status with no mail.
+3. Stop sending heartbeats. Wait past interval, grace and one scan. Check the open incident and a single DOWN mail. Repeat a scan and check that no duplicate appears.
+4. Send another heartbeat. Check the resolved incident and one RECOVERED message. Compare UTC timestamps and detected duration with stored values. Inspect HTML and text and verify no private heartbeat link. Verify the authenticated details link uses the right monitor.
+5. Disable using Edit Monitor at mobile width, save and reload. Repeat downtime and recovery. Expect incident history to advance with no additional jobs. Re-enable and check that past events stay quiet.
+6. In a disposable setup stop only the test Redis service. Confirm a new transition persists and publication fails promptly. Start Redis and check that a fresh event completes. A health check alone cannot prove worker recovery. Never clear a shared queue. Stop local test services after checking logs.
+
+### Observed results
+
+Default backend run passed 7 tests with 2 opt-in skips. With MongoDB and Redis enabled all 9 passed with 162 assertions. Backend type checking, bundling, frontend lint and production build passed. Compose reported appendonly yes and noeviction. Separate restart probes completed a fresh job on two consecutive reruns. An earlier test exposed a stalled fetch after reconnect. Disabling automatic command replay and shortening the worker infrastructure retry delay fixed the reproduction.
+
+A temporary Playwright harness used Chrome 159, a simulated GitHub provider with the real local Better Auth callback, random MongoDB database, one-second scan schedule, dedicated Redis database and local authenticated SMTP capture. At 1440×900 the first receipt produced no email. The real worker opened an incident and submitted DOWN. Recovery resolved the incident and submitted RECOVERED. The receiver accepted two multipart emails for the test owner. At 375×667 the saved off preference survived reload without horizontal overflow. The next down and recovery left the count at two. The disposable MongoDB database was removed. This exercise did not test external SMTP, production TLS negotiation, inbox placement or successful live OAuth. A separate live OAuth retry ended before either provider returned.

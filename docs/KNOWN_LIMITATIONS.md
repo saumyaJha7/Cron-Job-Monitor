@@ -21,8 +21,19 @@
 
 ## Infrastructure
 
-Run one backend instance. The in-memory lock cannot coordinate other writers. Backend outages stop scanning. MongoDB must allow index creation. Conflicting open incidents can block startup. The computed deadline and sequential scans cost more as monitor counts grow. Shutdown has a ten-second forced-exit limit.
+Run one backend instance. The in-memory lock cannot coordinate other writers. Backend outages stop scanning. MongoDB must allow index creation. Conflicting open incidents can block startup. The computed deadline and sequential scans cost more as monitor counts grow. Shutdown has a 40-second forced-exit limit.
+
+## Email notifications
+
+These [MVP decisions](decisions/ADR-012-notification-delivery.md) favor monitoring availability.
+
+- MongoDB and Redis writes are separate. An incident write error, failed account lookup, crash or unavailable Redis can permanently lose an alert. Repair of incident history does not replay it.
+- Processing may repeat. There is no exactly-once delivery. A retry may deliver a duplicate or arrive after a recovery. SMTP acceptance gives no guarantee of inbox delivery.
+- Redis persistence and storage health determine durability. Eviction or data loss can remove jobs. Retention limits discard failed jobs and do not cap the pending or delayed backlog during outages.
+- Snapshots contain an address that may become stale. Queued mail can arrive after an account change, preference change or monitor deletion. Enabling a preference does not backfill events.
+- A leaked heartbeat token can influence recovery. Rapid transitions can generate excessive mail. There is no grouping or cooldown. Consider per-owner limits and grouping before high-volume use.
+- Only verified owners receive emails. There are no custom recipients, delivery history UI or independently deployed notification workers. A slow provider shares process resources with the API. Sequential bounded publication can extend scans during many simultaneous outages.
 
 ## Deferred scope and production options
 
-Alerts, server push, pagination and analytics are deferred. Before scaling, measure scan times, consider indexed deadlines, coordinate writers across replicas, persist transitions durably and audit cleanup. Review retention and migration policies before enabling long-term reporting.
+Server push, pagination and analytics are deferred. Before scaling, measure scan times, consider indexed deadlines, coordinate writers across replicas, persist transitions durably and audit cleanup. Review retention and migration policies before enabling long-term reporting.

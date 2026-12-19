@@ -11,6 +11,9 @@ The incident specification sets the architecture. The implementation sections di
 - [ADR-007 · Independent history cleanup](decisions/ADR-007-deletion.md)
 - [ADR-008 · Independent recent history queries](decisions/ADR-008-history-ui.md)
 - [ADR-009 · Automatic UI refresh](decisions/ADR-009-ui-synchronization-strategy.md)
+- [ADR-010 · Queue and deployment](decisions/ADR-010-notification-queue.md)
+- [ADR-011 · Snapshots, ownership and channel strategies](decisions/ADR-011-notification-contracts.md)
+- [ADR-012 · Publication, retries and delivery](decisions/ADR-012-notification-delivery.md)
 
 ## Changes to previous decisions
 
