@@ -37,6 +37,7 @@ export function EditMonitorDialog({
         desc: "",
         intervalValue: 5,
         intervalUnit: "minutes",
+        notificationsEnabled: true,
         gracePeriod: 60,
       };
     }
@@ -47,6 +48,7 @@ export function EditMonitorDialog({
       desc: monitor.desc ?? "",
       intervalValue: intervalParts.value,
       intervalUnit: intervalParts.unit,
+      notificationsEnabled: monitor.notificationsEnabled ?? true,
       gracePeriod: monitor.gracePeriod,
     };
   }, [monitor]);
@@ -84,6 +86,9 @@ export function EditMonitorDialog({
     }
     if (nextInterval !== monitor.interval) {
       payload.interval = nextInterval;
+    }
+    if (values.notificationsEnabled !== (monitor.notificationsEnabled ?? true)) {
+      payload.notificationsEnabled = values.notificationsEnabled;
     }
     if (values.gracePeriod !== monitor.gracePeriod) {
       payload.gracePeriod = values.gracePeriod;

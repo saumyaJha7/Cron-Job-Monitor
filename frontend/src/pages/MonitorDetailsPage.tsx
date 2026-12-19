@@ -192,6 +192,8 @@ function MonitorWorkspace({ id }: { id: string | undefined }) {
             </div>
             <HeartbeatUrl key={monitor._id} url={monitor.heartbeatUrl} />
             <p className="text-xs text-muted-foreground">
+              Email preference · {(monitor.notificationsEnabled ?? true) ? "On" : "Off"}
+              <br />
               Created {formatExactTimestamp(monitor.createdAt)}
               {" · "}Monitor last updated {formatExactTimestamp(monitor.updatedAt)}
             </p>

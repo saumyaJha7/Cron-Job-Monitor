@@ -12,6 +12,7 @@ export const monitorFormSchema = z
       .refine((val) => Number.isFinite(val), "Enter a finite number.")
       .positive("Interval must be greater than 0."),
     intervalUnit: z.enum(INTERVAL_UNITS),
+    notificationsEnabled: z.boolean(),
     gracePeriod: z
       .number({ error: "Enter a valid grace period in seconds." })
       .refine((val) => Number.isFinite(val), "Enter a finite number.")

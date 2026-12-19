@@ -1,3 +1,5 @@
+import { capture, publishTransition } from "../notifications/producer.ts";
+import type { Transition } from "../notifications/events.ts";
 import { Incident } from "../models/incident.model.ts";
 import { withMonitorLock } from "../utils/monitor-lock.ts";
 import { recordDowntime, tryReconcileIncident } from "../services/incident.service.ts";
@@ -65,7 +67,7 @@ function overdue(now: Date) {
 
 async function detectDowntime(id: string) {
   const monitor = await Monitor.findOne({ _id: id, ...overdue(new Date()) })
-    .select("status statusChangedAt").lean();
+    .select("status statusChangedAt userId notificationsEnabled name interval gracePeriod").lean();
   if (!monitor) return;
 
   await tryReconcileIncident(monitor);
@@ -74,7 +76,10 @@ async function detectDowntime(id: string) {
     { _id: id, ...overdue(detectedAt) },
     { $set: { status: "down", statusChangedAt: detectedAt } },
   );
-  if (result.modifiedCount) await recordDowntime(monitor._id, detectedAt);
+  if (result.modifiedCount) {
+    const incident = await recordDowntime(monitor._id, detectedAt);
+    if (incident) return capture(monitor, incident);
+  }
 }
 
 async function repairHistory(id: string) {
@@ -82,10 +87,11 @@ async function repairHistory(id: string) {
   if (monitor) await tryReconcileIncident(monitor);
 }
 
-async function processCandidates(ids: Iterable<string>, operation: (id: string) => Promise<void>) {
+async function processCandidates(ids: Iterable<string>, operation: (id: string) => Promise<void | Transition>) {
   for (const id of ids) {
     try {
-      await withMonitorLock(id, () => operation(id));
+      const notification = await withMonitorLock(id, () => operation(id));
+      if (notification) await publishTransition(notification);
     } catch {
       console.error("[MonitorWorker] Monitor processing failed.");
     }

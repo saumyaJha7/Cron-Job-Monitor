@@ -18,6 +18,17 @@ test.skipIf(process.env.RUN_INCIDENT_DB_TESTS !== "1")(
     const { Heartbeat } = await import("../src/models/heartbeat.model.ts");
     const { checkMonitors } = await import("../src/workers/monitor.worker.ts");
     const { activeMonitorLockCount } = await import("../src/utils/monitor-lock.ts");
+    const { createProducer, setPublisher } = await import("../src/notifications/producer.ts");
+    const jobs = [];
+    let unavailable = false;
+    let attempts = 0;
+    setPublisher(createProducer(async id => id === "owner"
+      ? { emailVerified: true, email: "test@example.invalid" } : null,
+      async job => {
+        attempts++;
+        if (unavailable) throw new Error("Redis offline");
+        jobs.push(job);
+      }));
     const server = app.listen(0, "127.0.0.1");
     const listening = once(server, "listening");
     const originalSession = auth.api.getSession;
@@ -68,6 +79,12 @@ test.skipIf(process.env.RUN_INCIDENT_DB_TESTS !== "1")(
       await request("monitor/" + new mongoose.Types.ObjectId() + "/incidents", 404);
       await request(history, 404, "GET", undefined, "other");
       await request(path, 400, "PATCH", { statusChangedAt: new Date() });
+      expect(a.notificationsEnabled).toBe(true);
+      await Monitor.updateOne({ _id: id }, { $unset: { notificationsEnabled: 1 } });
+      expect((await request(path)).notificationsEnabled).toBe(true);
+      await request(path, 400, "PATCH", { notificationsEnabled: "false" });
+      await request(path, 400, "PATCH", { to: "other@example.invalid" });
+      await request(path, 404, "PATCH", { notificationsEnabled: false }, "other");
       console.log("Checking lifecycle and access");
       await scan();
       expect((await state()).statusChangedAt).toBeNull();
@@ -80,6 +97,7 @@ test.skipIf(process.env.RUN_INCIDENT_DB_TESTS !== "1")(
         (await Heartbeat.findOne({ monitorId: id }).sort({ receivedAt: -1 })).receivedAt,
       );
       expect(await request(history)).toEqual([]);
+      expect(jobs).toHaveLength(0);
       await fail(Monitor, "updateOne", () => ping(500));
       expect(await Heartbeat.countDocuments({ monitorId: id })).toBe(4);
       await fail(Incident, "findOne", () => ping());
@@ -131,6 +149,9 @@ test.skipIf(process.env.RUN_INCIDENT_DB_TESTS !== "1")(
         q.getFilter().secretToken && !q.getFilter()._id;
       await pause(tokenLookup, () => ping(), scan);
       const [queued] = await request(history);
+      expect(jobs.map(j => j.transition.event)).toEqual(["incident", "recovery"]);
+      expect(jobs[0].transition.data.incidentId).toBe(queued._id);
+      expect(jobs[1].transition.data.incidentResolvedAt).toBe(queued.resolvedAt);
       expect(queued.resolvedAt).toBe(queued.startedAt);
       expect((await state()).lastPingedAt.getTime()).toBeLessThanOrEqual(Date.parse(queued.startedAt));
 
@@ -151,6 +172,7 @@ test.skipIf(process.env.RUN_INCIDENT_DB_TESTS !== "1")(
       await overdue();
       await scan();
       await scan();
+      expect(jobs).toHaveLength(5);
       console.log("Checking unique index");
       const current = await open();
       expect(current.startedAt).toEqual((await state()).statusChangedAt);
@@ -175,7 +197,7 @@ test.skipIf(process.env.RUN_INCIDENT_DB_TESTS !== "1")(
         model[method] = () => { throw new Error("Injected failure"); };
         try { await operation(); } finally { model[method] = original; }
       }
-      await fail(Incident, "updateOne", () => ping());
+      await fail(Incident, "findOneAndUpdate", () => ping());
       const recovered = await state();
       expect(recovered.status).toBe("healthy");
       expect(await open()).toBeTruthy();
@@ -198,6 +220,24 @@ test.skipIf(process.env.RUN_INCIDENT_DB_TESTS !== "1")(
       expect(await open()).toBeTruthy();
       await fail(Heartbeat, "create", () => ping());
       expect(await open()).toBeNull();
+      expect(jobs).toHaveLength(5); // No replay from reconciliation or legacy history.
+      await request(path, 200, "PATCH", { notificationsEnabled: false });
+      expect((await request(path)).notificationsEnabled).toBe(false);
+      await overdue();
+      await scan();
+      await ping();
+      expect(attempts).toBe(5);
+      await request(path, 200, "PATCH", { notificationsEnabled: true });
+      unavailable = true;
+      await overdue();
+      await scan();
+      expect(await open()).toBeTruthy();
+      await ping();
+      expect(await open()).toBeNull();
+      expect((await state()).status).toBe("healthy");
+      expect(attempts).toBe(7);
+      unavailable = false;
+      await Incident.deleteMany({ monitorId: id });
       console.log("Checking response projection and cleanup");
       const now = Date.now();
       await Incident.insertMany(Array.from({ length: 55 }, (_, i) => ({
@@ -207,7 +247,7 @@ test.skipIf(process.env.RUN_INCIDENT_DB_TESTS !== "1")(
       expect(rows.length).toBe(50);
       expect(Object.keys(rows[0]).sort()).toEqual(["_id", "resolvedAt", "startedAt"]);
       expect(rows.every((row, i) => !i || row.startedAt <= rows[i - 1].startedAt)).toBe(true);
-      expect(Date.parse(rows[49].startedAt)).toBe(now - 100048);
+      expect(Date.parse(rows[49].startedAt)).toBe(now - 100049);
 
       let deletion;
       await overdue();
@@ -234,6 +274,7 @@ test.skipIf(process.env.RUN_INCIDENT_DB_TESTS !== "1")(
         () => request("monitor/" + c._id, 200, "DELETE"));
       expect(activeMonitorLockCount()).toBe(0);
     } finally {
+      setPublisher();
       mongoose.Query.prototype.exec = originalExec;
       auth.api.getSession = originalSession;
       server.close();

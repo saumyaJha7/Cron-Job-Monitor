@@ -89,6 +89,7 @@ export function MonitorForm({
       currentName !== initialName ||
       currentDesc !== initialDesc ||
       currentSeconds !== initialSeconds ||
+      currentValues.notificationsEnabled !== defaultValues.notificationsEnabled ||
       currentValues.gracePeriod !== defaultValues.gracePeriod
     );
   })();
@@ -230,6 +231,22 @@ export function MonitorForm({
           </p>
         )}
       </div>
+
+      <label className="flex items-start gap-3 text-sm">
+        <input
+          type="checkbox"
+          className="mt-1 size-4 shrink-0 accent-primary"
+          disabled={isSubmitting}
+          {...register("notificationsEnabled")}
+        />
+        <span>
+          Email notifications
+          <span className="mt-1 block text-xs text-muted-foreground">
+            Request downtime and recovery emails for your verified account.
+            Delivery depends on server configuration.
+          </span>
+        </span>
+      </label>
 
       <DialogFooter>
         <Button

@@ -41,6 +41,8 @@ const monitorSchema = new Schema(
       },
     },
 
+    notificationsEnabled: { type: Boolean, default: true },
+
     secretToken: {
       type: String,
       required: true,

@@ -1,3 +1,4 @@
+import { capture, publishTransition } from "../notifications/producer.ts";
 import { withMonitorLock } from "../utils/monitor-lock.ts";
 import { resolveIncident, tryReconcileIncident } from "../services/incident.service.ts";
 import type { Request, Response } from "express";
@@ -26,7 +27,8 @@ export async function recordHeartbeat(
     const target = await Monitor.exists({ secretToken });
     const accepted = target && await withMonitorLock(String(target._id), async () => {
       const filter = { _id: target._id, secretToken };
-      const monitor = await Monitor.findOne(filter).select("status statusChangedAt").lean();
+      const monitor = await Monitor.findOne(filter)
+        .select("status statusChangedAt userId notificationsEnabled name interval gracePeriod").lean();
       if (!monitor) return false;
 
       await tryReconcileIncident(monitor);
@@ -47,9 +49,13 @@ export async function recordHeartbeat(
       );
       if (!result.matchedCount) return false;
 
+      let notification;
       if (monitor.status === "down") {
         try {
-          await resolveIncident(target._id, changedAt);
+          const incident = await resolveIncident(target._id, changedAt);
+          if (incident?.resolvedAt && incident.startedAt.getTime() === monitor.statusChangedAt?.getTime()) {
+            notification = capture(monitor, incident);
+          }
         } catch {
           console.error("Incident resolution failed.");
         }
@@ -59,7 +65,7 @@ export async function recordHeartbeat(
       } catch {
         console.error("Failed to save heartbeat history.");
       }
-      return true;
+      return { notification };
     });
 
     if (!accepted) {
@@ -67,6 +73,7 @@ export async function recordHeartbeat(
       return;
     }
 
+    if (accepted.notification) await publishTransition(accepted.notification);
     res.status(200).json({
       success: true,
       message: "Heartbeat recorded successfully",

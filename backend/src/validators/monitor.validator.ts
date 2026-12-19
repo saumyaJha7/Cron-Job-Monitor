@@ -3,6 +3,7 @@ import { z } from "zod";
 
 const monitorFields = z
   .object({
+    notificationsEnabled: z.boolean(),
     name: z.string().trim().min(1, "Monitor name is required."),
     desc: z.string().trim().optional(),
     interval: z
@@ -17,6 +18,7 @@ const monitorFields = z
   .strict();
 
 export const createMonitorSchema = monitorFields.extend({
+  notificationsEnabled: z.boolean().default(true),
   gracePeriod: z
     .number()
     .int("Grace period must be an integer.")

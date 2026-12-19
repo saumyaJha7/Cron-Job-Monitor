@@ -19,6 +19,7 @@ interface SerializedMonitorBase {
   desc?: string | null;
   interval: number;
   gracePeriod: number;
+  notificationsEnabled: boolean;
   status: MonitorAttributes["status"];
   lastPingedAt?: Date | null;
   createdAt: Date;
@@ -57,6 +58,7 @@ function serializeMonitorSummary(monitor: MonitorRecord): SerializedMonitorBase 
       : {}),
     interval: monitor.interval,
     gracePeriod: monitor.gracePeriod,
+    notificationsEnabled: monitor.notificationsEnabled ?? true,
     status: monitor.status,
     lastPingedAt: monitor.lastPingedAt ?? null,
     createdAt: monitor.createdAt,

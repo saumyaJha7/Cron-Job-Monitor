@@ -9,7 +9,7 @@ type State = Pick<MonitorAttributes, "status" | "statusChangedAt"> & {
 // All calls require the monitor lock. Never acquire it recursively here.
 export async function recordDowntime(monitorId: Types.ObjectId, startedAt: Date) {
   try {
-    await Incident.create({ monitorId, startedAt });
+    return await Incident.create({ monitorId, startedAt });
   } catch (error) {
     // Only accept a competing insertion for this exact transition.
     if (
@@ -25,10 +25,10 @@ export async function recordDowntime(monitorId: Types.ObjectId, startedAt: Date)
 
 export async function resolveIncident(monitorId: Types.ObjectId, at: Date) {
   // Clamp even when a queued receipt predates the open incident.
-  await Incident.updateOne(
+  return Incident.findOneAndUpdate(
     { monitorId, resolvedAt: null },
     [{ $set: { resolvedAt: { $max: ["$startedAt", at] } } }],
-    { updatePipeline: true },
+    { updatePipeline: true, returnDocument: "after" },
   );
 }
 

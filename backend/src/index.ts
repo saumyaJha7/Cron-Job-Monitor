@@ -1,7 +1,8 @@
+import { startNotifications, stopNotifications } from "./notifications/lifecycle.ts";
 import dotenv from "dotenv";
 import app from "./app.ts";
 import { Incident } from "./models/incident.model.ts";
-import { connectAuthDB, disconnectAuthDB } from "./config/db.ts";
+import { authDb, connectAuthDB, disconnectAuthDB } from "./config/db.ts";
 import { connectMongoose, disconnectMongoose } from "./config/mongoose.ts";
 import {
   getMonitorCheckIntervalMs,
@@ -15,7 +16,7 @@ dotenv.config({
 });
 
 const port = Number(process.env.PORT) || 3000;
-const SHUTDOWN_TIMEOUT_MS = 10_000;
+const SHUTDOWN_TIMEOUT_MS = 40_000;
 
 async function startServer(): Promise<void> {
   getMonitorCheckIntervalMs();
@@ -27,6 +28,7 @@ async function startServer(): Promise<void> {
     console.log(`Server listening on http://localhost:${port}`);
   });
 
+  startNotifications(authDb);
   startMonitorWorker();
 
   let isShuttingDown = false;
@@ -54,6 +56,7 @@ async function startServer(): Promise<void> {
     });
 
     await Promise.allSettled([stopMonitorWorker(), closeHttpServer]);
+    await stopNotifications();
     await Promise.allSettled([disconnectAuthDB(), disconnectMongoose()]);
     clearTimeout(forceTimer);
     process.exit(0);
@@ -66,6 +69,7 @@ async function startServer(): Promise<void> {
 startServer().catch(async (error) => {
   console.error("Failed to start server:", error);
   await Promise.allSettled([
+    stopNotifications(),
     stopMonitorWorker(),
     disconnectAuthDB(),
     disconnectMongoose(),

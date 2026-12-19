@@ -5,6 +5,7 @@ export interface Monitor {
   name: string;
   desc?: string;
   interval: number;
+  notificationsEnabled: boolean;
   gracePeriod: number;
   status: MonitorStatus;
   lastPingedAt: string | null;
@@ -21,6 +22,7 @@ export interface CreateMonitorInput {
   name: string;
   desc?: string;
   interval: number;
+  notificationsEnabled?: boolean;
   gracePeriod?: number;
 }
 

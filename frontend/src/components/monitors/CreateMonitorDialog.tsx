@@ -25,6 +25,7 @@ const CREATE_DEFAULTS: MonitorFormValues = {
   desc: "",
   intervalValue: 5,
   intervalUnit: "minutes",
+  notificationsEnabled: true,
   gracePeriod: 60,
 };
 
@@ -65,6 +66,7 @@ export function CreateMonitorDialog({
         name: values.name.trim(),
         ...(trimmedDesc ? { desc: trimmedDesc } : {}),
         interval: intervalSeconds,
+        notificationsEnabled: values.notificationsEnabled,
         gracePeriod: values.gracePeriod,
       });
 
