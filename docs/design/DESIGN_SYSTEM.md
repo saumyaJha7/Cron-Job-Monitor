@@ -1,30 +1,29 @@
-# Design system
+# Dark design system
 
-## Visual language
+## Color and surfaces
 
-Recurring heartbeats provide the main visual motif. The logo, simulation and recorded receipt marks have different roles. Only the simulation uses illustrative pulses. Flat neutral surfaces keep status easy to scan. A single demonstration panel gets a soft shadow to separate it from the timing grid. Blur, promotional badges and decorative charts would distract from the job state.
+Use a single dark color scheme across public, login and protected pages. The theme metadata and native form controls follow that decision. The previous automatic light variant is retired. This gives the product a predictable hierarchy at the cost of a light-mode option.
 
-| Token | Light | Dark | Purpose |
-| --- | --- | --- | --- |
-| card | #ffffff | #121d30 | Reading surface |
-| background | #f7f9fc | #0b1220 | Workspace |
-| foreground | #101b31 | #eef4ff | Main text |
-| muted-foreground | #506079 | #b4c2d8 | Labels and instructions |
-| primary | #2155db | #98b8ff | Actions and focus |
-| good | #08754f | #66e3b1 | Healthy and resolved |
-| destructive | #bc2739 | #ff99a3 | Down, ongoing and deletion |
-| pending | #905400 | #ffc374 | Awaiting first signal and cautions |
+| Role | Value | Application |
+| --- | --- | --- |
+| Background | #080808 | Canvas and command wells |
+| Card / muted | #111111 / #1c1c1c | Reading surfaces and table headings |
+| Border / input | #2b2b2b / #686868 | Quiet dividers and stronger control boundaries |
+| Foreground / muted text | #fafafa / #a6a6af | Titles, labels and descriptions |
+| Primary | #fafafa on #080808, inverted for filled controls | Actions and focus |
+| Healthy / down | #50dc89 / #ff7878 | State dots and text |
+| Pending | #b1b1ba | Waiting or neutral state |
 
-Blue distinguishes actions from operational health. Choosing green as the main action color risked implying success. Status uses text and, for monitors, distinct icons. A green Received label confirms receipt only. The system color preference selects the existing two themes.
+Using green for every primary button would compete with health indicators. White actions work across all states. Red also identifies an explicitly confirmed deletion. Amber marks the private URL warning. The neutral receipt marks represent observations only.
 
-## Typography and layout
+## Type and spacing
 
-Plus Jakarta Sans Variable gives headings and dense data a consistent shape across platforms. A system-only stack was lighter but changed line lengths across devices. Fontsource adds one local font dependency with swap behavior and a system fallback. Only technical strings, simulated times and command samples use monospace. Real timestamps and numeric values use tabular digits. The hero scales up to 66px. Workspace titles use 28px, section titles 16–18px and compact metadata 12–14px.
+Geist Variable handles interface text, with system sans-serif fallback. Geist Mono Variable handles commands, intervals and timestamps, with Consolas and generic monospace fallbacks. Local Fontsource files swap into place and the Latin sans face is preloaded. Two variable faces add transfer cost but stabilize alignment across platforms. Numeric values use tabular figures.
 
-Use 4px increments, typically 8px within a control, 16–24px inside sections and 24px between workspace groups. Public content caps at 1160px. The workspace caps at 72rem. Below 1024px, use monitor cards and stack histories. The hero stacks at 960px, navigation collapses at 840px and mobile controls grow at small widths or on coarse pointers.
+Use a 4px grid with 8px control gaps, 16–24px workspace padding and 6–8px radii. The public column caps at 1160px. The headline scales to 88px. Protected pages use a 76rem container, 26px titles and 12–14px operational text. At widths below 1024px, tables give way to labeled monitor cards and histories stack.
 
-## Components and interaction
+## Interaction
 
-Reuse the existing button, card, input, dialog, menu and skeleton primitives. Radix retains focus management. Keep native selects for familiar keyboard and mobile controls. The cost is platform-specific rendering. Lucide icons accompany labels. Local CSS handles hover, focus and section navigation. Reduced motion disables animations, smooth scrolling and transitions. No animation dependency or autoplay is needed.
+Shared Tailwind primitives use 1px borders and restrained elevation. Lucide icons use a consistent stroke and usually sit beside text. Radix handles menu and dialog keyboard behavior. Dialogs cap height at 90dvh and scroll internally. Native selects preserve platform behavior. Form fields use explicit labels, inline errors and visible focus.
 
-Tailwind scans the src tree so skill documents do not generate unrelated styles. Core semantic variables live in frontend/src/index.css. Public presentation rules live in pages/landing.css. This separates the public layout from operational components without creating a second theme.
+Most state transitions last 150ms. A single packet moves on the diagram once. No information depends on motion. Reduced motion disables transitions, animations and smooth scrolling. The core tokens live in frontend/src/index.css. Public layout rules live in pages/landing.css.

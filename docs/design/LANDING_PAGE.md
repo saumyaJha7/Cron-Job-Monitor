@@ -4,13 +4,13 @@ The root route previously redirected into the protected workspace. It now introd
 
 ## Reading order
 
-1. Navigation provides setup, features, the actual origin repository and account entry.
-2. The headline names the problem. A short explanation gives the mechanism. The adjacent demo makes the change from received signals to downtime observable.
-3. Backups, reports, synchronization and maintenance illustrate what silence can mean.
-4. Three connected steps show configuration, a shell example with a placeholder token and the health sequence. The command uses conditional execution so a failed script does not send its success signal.
-5. Timing, receipt history and incidents explain existing capabilities. The final action returns to creation.
+1. The masthead links to setup, capabilities, simulation, the repository and account entry. At 820px or below a disclosure keeps creation visible and supports Escape.
+2. The centered headline and two actions lead to a custom circuit. A script sends an HTTP POST through the monitor chip, producing a Healthy result. Parallel traces, pins and an inset pulse mark express the path. The diagram remains readable with motion disabled and has a text caption.
+3. Four static examples share the authenticated status component. Mobile rows move timing into secondary text. This avoids shrinking a desktop screenshot and never reads owner data.
+4. The missed-run explanation sits beside the [interactive simulation](PRODUCT_DEMO.md). The simulated clock makes the grace period and detection delay explicit.
+5. The numbered sequence connects configuration, a shell command with a placeholder token and detection. The last section covers actual histories and use cases, then offers monitor creation.
 
-A split hero keeps the explanation visible during interaction. A full dashboard screenshot would shrink text on phones and could reveal private data. The single-monitor preview trades breadth for legibility. The narrow layout stacks the demo below the action.
+A split hero with interactive controls made the first screen compete for attention. The chosen vertical layout separates the mechanism, example output and experiment. The simulation sits farther down, so the header links directly to it. The illustration explains one successful path and cannot represent an actual job.
 
 ## Navigation and loading
 

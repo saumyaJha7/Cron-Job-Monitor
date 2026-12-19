@@ -9,6 +9,6 @@ ProductDemo owns a local step number. It imports the shared status indicator and
 | Send heartbeat | The 09:35 signal restores health and resolves 3m 52s of detected downtime. |
 | Run demo again | The example returns to its initial frame. |
 
-The illustration uses six SVG slots and text times. A caption describes the sequence, a status region announces the event and native buttons support keyboard activation. The controls advance simulated time explicitly. A timer would make users wait or imply that the real API streams updates. An animation would require pause controls. The fixed example cannot predict actual detection delay.
+The illustration uses six SVG slots and text times. A caption describes the sequence, a status region announces the event and native buttons support keyboard activation. The controls advance simulated time explicitly. A timer would make users wait or imply that the real API streams updates. The separate hero illustration uses one brief movement that stops automatically. The fixed example cannot predict actual detection delay.
 
 Authenticated history instead positions marks by actual receipt timestamp, with the first and last times as the scale. Coincident signals can overlap. Every receipt remains in the accessible list. The graphic is omitted when there is no time span. Empty space between marks does not establish a failure, and the latest 50 events cannot establish an uptime percentage.
