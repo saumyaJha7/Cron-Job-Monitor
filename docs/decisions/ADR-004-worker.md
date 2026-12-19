@@ -42,6 +42,14 @@ A failed candidate query aborts that scan. The existing scheduler retries. A hea
 ## Future improvements
 
 Index a maintained deadline and consider bounded parallelism after profiling.
+A materialized `nextDeadlineAt` must include both the interval and grace period,
+and every heartbeat timestamp or monitor configuration change must update it
+consistently. A compound `{ status: 1, nextDeadlineAt: 1 }` index could support
+deadline queries after that consistency responsibility is addressed.
+
+Evaluate a compound `{ userId: 1, createdAt: -1 }` index for monitor listing
+only if query measurements demonstrate a need. Status-only indexing should
+also be considered only when actual query measurements justify it.
 
 ## Interview discussion
 

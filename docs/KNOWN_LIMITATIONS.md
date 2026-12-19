@@ -21,7 +21,7 @@
 
 ## Infrastructure
 
-Run one backend instance. The in-memory lock cannot coordinate other writers. An operation that never settles can retain its per-monitor lock and block later operations for that monitor because the queue has no timeout or cancellation. Backend outages stop scanning. MongoDB must allow index creation. Conflicting open incidents can block startup. The computed deadline and sequential scans cost more as monitor counts grow. Shutdown has a 40-second forced-exit limit.
+Run one backend instance. The in-memory lock cannot coordinate other writers. An operation that never settles can retain its per-monitor lock and block later operations for that monitor because the queue has no timeout or cancellation. Backend outages stop scanning. MongoDB must allow index creation. Conflicting open incidents can block startup. The computed deadline and sequential scans cost more as monitor counts grow. A materialized deadline would require consistent updates whenever heartbeat timestamps or interval/grace configuration changes. Shutdown has a 40-second forced-exit limit.
 
 ## Email notifications
 
@@ -38,3 +38,5 @@ These [MVP decisions](decisions/ADR-012-notification-delivery.md) favor monitori
 ## Deferred scope and production options
 
 Server push, pagination and analytics are deferred. Before scaling, measure scan times, consider indexed deadlines, coordinate writers across replicas, persist transitions durably and audit cleanup. Review retention and migration policies before enabling long-term reporting.
+
+- History query execution plans were verified against a small Atlas dataset with three matching records. They confirm index use for the tested queries but are not production-scale benchmarks. Additional monitor-listing or status indexes should be added only after query measurements demonstrate a need.

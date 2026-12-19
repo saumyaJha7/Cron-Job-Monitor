@@ -194,3 +194,176 @@ limitations.
 - The mutex does not coordinate separate backend processes or external writers.
 - Publication outside the lock preserves monitoring availability but permits
   incident/recovery enqueue reordering.
+
+---
+
+## Activity 2 — MongoDB Indexes and Query Optimization
+
+### Problem Addressed
+
+Evaluate the existing MongoDB indexes, query efficiency, heartbeat retention,
+database-level consistency guarantees and future scalability limitations.
+
+### CodeZero Assistance
+
+CodeZero analyzed the actual repository and explained:
+
+- Monitor indexes.
+- The heartbeat compound index.
+- The incident compound index.
+- The 30-day TTL retention policy.
+- The partial unique incident index.
+- Compound index prefix behavior.
+- Dynamic deadline calculation in the monitoring worker.
+- Potential future indexes and scalability improvements.
+
+### Relevant Source Files
+
+- `backend/src/models/monitor.model.ts`
+- `backend/src/models/heartbeat.model.ts`
+- `backend/src/models/incident.model.ts`
+- `backend/src/controllers/monitor.controller.ts`
+- `backend/src/services/incident.service.ts`
+- `backend/src/workers/monitor.worker.ts`
+- `backend/tests/incidents.test.js`
+- `docs/decisions/ADR-001-history-storage.md`
+- `docs/decisions/ADR-002-incident-indexes.md`
+- `docs/decisions/ADR-004-worker.md`
+- `docs/decisions/ADR-007-deletion.md`
+
+### Independent Verification
+
+The following mongosh operations were executed against the application's
+MongoDB Atlas database:
+
+```javascript
+db.monitors.getIndexes()
+db.heartbeats.getIndexes()
+db.incidents.getIndexes()
+```
+
+All nine expected indexes were confirmed:
+
+Monitor collection:
+
+- `_id`
+- `userId`
+- `secretToken` with a unique constraint
+
+Heartbeat collection:
+
+- `_id`
+- `{ monitorId: 1, receivedAt: -1 }`
+- `{ receivedAt: 1 }` with `expireAfterSeconds: 2592000`
+
+Incident collection:
+
+- `_id`
+- `{ monitorId: 1, startedAt: -1 }`
+- `{ monitorId: 1 }` with a unique constraint and
+  `partialFilterExpression: { resolvedAt: null }`
+
+The TTL configuration corresponds to 30 days. Actual TTL expiration timing was
+not experimentally tested.
+
+The partial unique index was independently verified during Activity 1 through
+the database-backed incident integration test, which rejected duplicate
+unresolved incidents.
+
+### Query Execution Plan Verification
+
+`explain("executionStats")` was executed for the heartbeat and incident history
+queries using an existing monitor ID, descending timestamp sorting and a limit
+of 50.
+
+Heartbeat query:
+
+- Index: `monitorId_1_receivedAt_-1`
+- Stages: `IXSCAN` -> `FETCH` -> `LIMIT`
+- `executionSuccess`: `true`
+- Documents returned: 3
+- Documents examined: 3
+- Index keys examined: 3
+- Reported execution time: 0 ms
+- No `COLLSCAN`
+- No additional `SORT` stage
+
+Incident query:
+
+- Index: `monitorId_1_startedAt_-1`
+- Stages: `IXSCAN` -> `FETCH` -> `LIMIT`
+- `executionSuccess`: `true`
+- Documents returned: 3
+- Documents examined: 3
+- Index keys examined: 3
+- Reported execution time: 0 ms
+- No `COLLSCAN`
+- No additional `SORT` stage
+
+These results confirm index utilization for the tested queries and dataset.
+The dataset contained only three matching records per query, so these results
+are not production-scale benchmarks.
+
+### Critical Evaluation
+
+- MongoDB null equality also matches documents where the field is missing.
+- The partial unique incident index applies only to documents matching its
+  `partialFilterExpression`.
+- Mongoose `select()` is not a mongosh method.
+- Delete execution plans require the appropriate collection explain syntax.
+- A future materialized deadline must include the grace period, not only the
+  expected heartbeat timestamp.
+- Separate deadline boundary tests were not executed as part of this activity.
+
+### Engineering Decisions
+
+The existing indexes and dynamic deadline calculation remain appropriate for
+the MVP.
+
+Potential future improvements were identified:
+
+- A compound `{ userId: 1, createdAt: -1 }` index for monitor listing.
+- Status-based indexing where justified by query measurements.
+- A materialized `nextDeadlineAt` field.
+- A compound `{ status: 1, nextDeadlineAt: 1 }` index.
+
+These improvements should not be implemented without demonstrated need.
+Materializing `nextDeadlineAt` introduces an additional consistency
+responsibility whenever heartbeat timestamps or monitor interval/grace
+configuration change.
+
+The future deadline index requirements and measurement-based approach are
+documented in `docs/decisions/ADR-004-worker.md`. The known-limitations
+document now notes that the execution-plan observations are small-dataset
+checks rather than production-scale benchmarks.
+
+### Outcome
+
+The existing history index design was independently validated against MongoDB
+Atlas. No application code changes were required.
+
+The activity resulted only in documentation updates describing the verified
+index configuration, query-plan observations and future optimization
+constraints.
+
+### Learning
+
+- The compound history indexes support both monitor-specific filtering and
+  descending timestamp ordering.
+- Prefix fields allow monitor-specific history deletion to use the same
+  index shape.
+- The TTL index performs asynchronous retention rather than immediate deletion.
+- The partial unique index prevents multiple unresolved incidents while
+  allowing multiple resolved incidents.
+- A small successful explain plan demonstrates index use but does not prove
+  production-scale performance.
+- A materialized deadline is a consistency design, not only an indexing
+  optimization.
+
+### Evidence
+
+The user supplied screenshots corresponding to the Atlas index inspection,
+heartbeat query plan, incident query plan and execution statistics. The
+screenshots show the observed index names, stages, document counts and key
+counts described above. No credentials, private email addresses or heartbeat
+tokens were added to this documentation.
