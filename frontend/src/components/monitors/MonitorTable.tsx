@@ -49,7 +49,7 @@ export function MonitorTable({
                 key={monitor._id}
                 className="transition-colors hover:bg-muted/30"
               >
-                <td className="px-4 py-3.5 max-w-64">
+                <td className="px-4 py-3 max-w-64">
                   <Link
                     to={`/monitors/${monitor._id}`}
                     className="block [overflow-wrap:anywhere] font-medium text-foreground hover:underline no-underline"
@@ -62,16 +62,16 @@ export function MonitorTable({
                     </p>
                   )}
                 </td>
-                <td className="px-4 py-3.5 whitespace-nowrap">
+                <td className="px-4 py-3 whitespace-nowrap">
                   <MonitorStatus status={monitor.status} />
                 </td>
-                <td className="px-4 py-3.5 whitespace-nowrap text-muted-foreground">
+                <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">
                   {formatDuration(monitor.interval)}
                 </td>
-                <td className="px-4 py-3.5 whitespace-nowrap text-muted-foreground">
+                <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">
                   {formatDuration(monitor.gracePeriod)}
                 </td>
-                <td className="px-4 py-3.5 whitespace-nowrap text-muted-foreground">
+                <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">
                   {monitor.lastPingedAt ? (
                     <time dateTime={monitor.lastPingedAt} title={formatExactTimestamp(monitor.lastPingedAt)}>
                       {formatRelativeTime(monitor.lastPingedAt)}
@@ -79,7 +79,7 @@ export function MonitorTable({
                     </time>
                   ) : "Never"}
                 </td>
-                <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                <td className="px-4 py-3 text-right whitespace-nowrap">
                   <MonitorActionsMenu
                     monitor={monitor}
                     onEdit={onEdit}

@@ -30,13 +30,13 @@ export function MonitorSummary({ monitors }: MonitorSummaryProps) {
   ] as const;
 
   return (
-    <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4">
+    <dl className="overview grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-4">
       {stats.map(([label, count, Icon, color]) => (
-        <div key={label} className="bg-card p-4 sm:p-5">
+        <div key={label} className="bg-card px-4 py-3">
           <dt className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-            <Icon size={17} className={color} aria-hidden="true" />{label}
+            <Icon size={15} className={color} aria-hidden="true" />{label}
           </dt>
-          <dd className={`mt-2 text-3xl font-bold tracking-tight ${label === "Down" && count ? "down" : ""}`}>{count.toLocaleString()}</dd>
+          <dd className={`mt-1 ${label === "Down" && count ? "down" : ""}`}>{count.toLocaleString()}</dd>
         </div>
       ))}
     </dl>

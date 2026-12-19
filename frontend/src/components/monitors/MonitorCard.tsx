@@ -18,15 +18,15 @@ export function MonitorCardList({
   onDelete,
 }: MonitorCardListProps) {
   return (
-    <div className="space-y-3 lg:hidden">
+    <div className="space-y-2 lg:hidden">
       {monitors.map((monitor) => (
         <Card key={monitor._id}>
           <CardContent className="p-4">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center justify-between gap-1">
               <div className="min-w-0 flex-1">
                 <Link
                   to={`/monitors/${monitor._id}`}
-                  className="block [overflow-wrap:anywhere] text-sm font-semibold text-foreground hover:underline no-underline"
+                  className="flex min-h-11 items-center [overflow-wrap:anywhere] text-sm font-semibold text-foreground hover:underline no-underline"
                 >
                   {monitor.name}
                 </Link>
@@ -47,7 +47,7 @@ export function MonitorCardList({
               </div>
             </div>
 
-            <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-border pt-3 text-xs">
+            <dl className="mt-2 grid grid-cols-[1fr_0.8fr_1.4fr] gap-2 border-t border-border pt-3 text-xs">
               <div>
                 <dt className="text-muted-foreground">Interval</dt>
                 <dd className="mt-0.5 font-medium text-foreground">

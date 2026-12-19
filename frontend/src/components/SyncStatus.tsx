@@ -9,10 +9,10 @@ interface SyncStatusProps {
 export function SyncStatus({ updatedAt, failed, paused }: SyncStatusProps) {
   const date = new Date(updatedAt);
   return (
-    <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground tabular-nums">
-      <span>Auto-refresh · Every {MONITOR_REFETCH_INTERVAL_MS / 1000}s</span>
+    <p className="sync mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground tabular-nums">
+      <span>Auto-refresh · {MONITOR_REFETCH_INTERVAL_MS / 1000}s</span>
       {updatedAt > 0 && (
-        <span>Last updated at <time dateTime={date.toISOString()}>{date.toLocaleTimeString()}</time></span>
+        <span>Last updated <time dateTime={date.toISOString()}>{date.toLocaleTimeString()}</time></span>
       )}
       {(paused || failed) && (
         <span className="text-destructive">

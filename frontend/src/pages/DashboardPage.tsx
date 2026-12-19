@@ -49,11 +49,11 @@ export function DashboardPage() {
     <div className="min-h-screen bg-background">
       <AppHeader />
 
-      <main id="workspace" className="workspace space-y-6 py-10">
+      <main id="workspace" className="workspace space-y-5 py-7">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1>Monitors</h1>
-            <p className="mt-1.5 text-sm text-muted-foreground">Check the latest heartbeat from each scheduled job.</p>
+            <p className="mt-1.5 text-sm text-muted-foreground">Monitor the health of your scheduled jobs.</p>
             <SyncStatus updatedAt={monitors ? dataUpdatedAt : 0} failed={isError && !!monitors} paused={isPaused} />
           </div>
           <div className="flex items-center gap-2">

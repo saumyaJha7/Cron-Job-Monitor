@@ -66,11 +66,11 @@ function MonitorWorkspace({ id }: { id: string | undefined }) {
     <div className="min-h-screen bg-background">
       <AppHeader />
 
-      <main id="workspace" className="workspace space-y-6 py-8">
+      <main id="workspace" className="workspace space-y-5 py-6">
         <div>
           <Link
             to="/dashboard"
-            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground no-underline"
+            className="inline-flex min-h-8 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground no-underline"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             <span>Back to monitors</span>
@@ -143,14 +143,14 @@ function MonitorWorkspace({ id }: { id: string | undefined }) {
                   <h1 className="text-2xl font-semibold tracking-tight text-foreground wrap-break-word">
                     {monitor.name}
                   </h1>
-                  <MonitorStatus status={monitor.status} />
+                  <span role="status" aria-atomic="true"><span className="sr-only">Monitor status </span><MonitorStatus status={monitor.status} /></span>
                 </div>
-                <SyncStatus updatedAt={dataUpdatedAt} failed={isError} paused={isPaused} />
                 {monitor.desc && (
                   <p className="text-sm text-muted-foreground wrap-break-word">
                     {monitor.desc}
                   </p>
                 )}
+                <SyncStatus updatedAt={dataUpdatedAt} failed={isError} paused={isPaused} />
               </div>
 
               <div className="detail-actions flex flex-wrap items-center gap-2 lg:shrink-0">
@@ -170,14 +170,14 @@ function MonitorWorkspace({ id }: { id: string | undefined }) {
               </div>
             </div>
 
-            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border text-sm lg:grid-cols-[1fr_1fr_1.5fr_1.5fr]">
+            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border text-sm lg:grid-cols-[1fr_1fr_1.5fr_1.5fr]">
               {[
                 ["Expected interval", formatDuration(monitor.interval)],
                 ["Grace period", formatDuration(monitor.gracePeriod)],
                 ["Last heartbeat", monitor.lastPingedAt ? formatRelativeTime(monitor.lastPingedAt) : "Never"],
-                ["Created", formatExactTimestamp(monitor.createdAt)],
+                ["Status last changed", monitor.statusChangedAt ? formatExactTimestamp(monitor.statusChangedAt) : "—"],
               ].map(([name, value]) => (
-                <div key={name} className="bg-card p-3 sm:p-5">
+                <div key={name} className="bg-card p-3 sm:p-4">
                   <dt className="text-muted-foreground">{name}</dt>
                   <dd className="mt-2 font-semibold">{value}</dd>
                   {name === "Last heartbeat" && monitor.lastPingedAt &&
@@ -186,14 +186,13 @@ function MonitorWorkspace({ id }: { id: string | undefined }) {
               ))}
             </dl>
 
-            <HeartbeatUrl key={monitor._id} url={monitor.heartbeatUrl} />
-
-            <div className="grid min-w-0 items-start gap-6 lg:grid-cols-2">
+            <div className="grid min-w-0 items-start gap-5 lg:grid-cols-2">
               <RecentHeartbeats history={history} />
               <IncidentHistory history={incidents} />
             </div>
+            <HeartbeatUrl key={monitor._id} url={monitor.heartbeatUrl} />
             <p className="text-xs text-muted-foreground">
-              Status last changed {monitor.statusChangedAt ? formatExactTimestamp(monitor.statusChangedAt) : "—"}
+              Created {formatExactTimestamp(monitor.createdAt)}
               {" · "}Monitor last updated {formatExactTimestamp(monitor.updatedAt)}
             </p>
 

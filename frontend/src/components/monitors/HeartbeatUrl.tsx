@@ -31,17 +31,17 @@ export function HeartbeatUrl({ url }: { url: string }) {
         <CardTitle>Heartbeat integration</CardTitle>
         <CardDescription>Send a POST request to this URL after each successful run.</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-5">
+      <CardContent className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          <code translate="no" className="w-full rounded-lg border bg-background p-3 text-sm break-all sm:w-auto sm:min-w-0 sm:flex-1">{shown}</code>
+          <code translate="no" className="w-full rounded-lg border bg-background p-3 text-[13px] break-all sm:w-auto sm:min-w-0 sm:flex-1">{shown}</code>
           <Button variant="outline" onClick={() => setVisible(!visible)} aria-expanded={visible}>
             {visible ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
             {visible ? "Hide" : "Reveal"}
           </Button>
           <CopyValue label="heartbeat URL" value={url} />
         </div>
-        <p className="flex gap-2 text-sm text-muted-foreground">
-          <Lock size={16} className="mt-0.5 pending" aria-hidden="true" />
+        <p className="flex gap-2 text-xs text-muted-foreground">
+          <Lock size={16} className="text-amber-400" aria-hidden="true" />
           Keep this URL private. Anyone with the token can send heartbeats. Copy includes the full token.
         </p>
         <div className="border-t pt-4">
@@ -56,7 +56,7 @@ export function HeartbeatUrl({ url }: { url: string }) {
             </div>
             <CopyValue key={String(script)} label={script ? "script command" : "cURL command"} value={command(url)} />
           </div>
-          <pre className="rounded-lg bg-[#101b31] p-4 text-[13px] leading-relaxed whitespace-pre-wrap break-all text-slate-100 dark:bg-slate-950">
+          <pre className="rounded-md border bg-background p-4 text-[13px] leading-relaxed whitespace-pre-wrap break-all text-foreground">
             <code translate="no">{command(shown)}</code>
           </pre>
           {script && <p className="mt-3 text-sm text-muted-foreground">

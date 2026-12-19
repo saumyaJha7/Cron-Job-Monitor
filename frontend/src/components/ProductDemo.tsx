@@ -16,15 +16,15 @@ export function ProductDemo() {
   return (
     <section className="demo" aria-label="Interactive monitor simulation">
       <div className="demo-bar">
-        <span><MousePointerClick size={16} aria-hidden="true" />Interactive demo</span>
+        <span><MousePointerClick size={16} aria-hidden="true" />Interactive simulation</span>
         <button onClick={() => setStep(0)} aria-label="Reset demo">
           <RotateCcw size={14} aria-hidden="true" />Reset
         </button>
       </div>
       <div className="demo-content">
-        <div className="flex items-center gap-3">
-          <span className="instrument"><Database size={21} aria-hidden="true" /></span>
-          <h2 className="mr-auto font-bold">Database Backup</h2>
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-muted-foreground"><Database size={21} aria-hidden="true" /></span>
+          <h3 className="mr-auto font-semibold">Database Backup</h3>
           <MonitorStatus status={down ? "down" : "healthy"} />
         </div>
         <p className="mt-4 text-sm text-muted-foreground">Every 5 minutes with 1 minute of grace</p>
@@ -65,7 +65,7 @@ export function ProductDemo() {
         <Button variant="outline" onClick={() => setStep((step + 1) % frames.length)}>
           {down ? "Send heartbeat" : step === 2 ? "Run demo again" : "Simulate missed heartbeat"}
         </Button>
-        <span>Simulated time</span>
+        <span>{down ? "5m interval + 1m grace elapsed" : step === 2 ? "Incident resolved" : "Simulated time"}</span>
       </div>
     </section>
   );

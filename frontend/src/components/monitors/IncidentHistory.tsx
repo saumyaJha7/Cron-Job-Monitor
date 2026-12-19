@@ -44,18 +44,18 @@ export function IncidentHistory({ history }: { history: UseQueryResult<Incident[
         ) : history.data.length === 0 ? (
           <p className="py-3 text-muted-foreground">No incidents recorded yet.</p>
         ) : (
-          <ul aria-label="Detected incidents" tabIndex={0} className="max-h-[28rem] overflow-y-auto divide-y divide-border pr-2">
+          <ul aria-label="Detected incidents" tabIndex={0} className="max-h-80 overflow-y-auto divide-y divide-border pr-2">
             {history.data.map((incident) => (
-              <li key={incident._id} className="space-y-2 py-4">
+              <li key={incident._id} className="space-y-3 py-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   {incident.resolvedAt ? (
-                    <span className="health healthy">Resolved</span>
+                    <span className="health pending">Resolved</span>
                   ) : (
                     <span className="health down">Ongoing</span>
                   )}
                   <span>Detected downtime · {detectedDuration(incident)}</span>
                 </div>
-                <dl className="grid gap-2 sm:grid-cols-2">
+                <dl className="grid gap-2 border-l pl-3 sm:grid-cols-2">
                   <div>
                     <dt className="text-xs text-muted-foreground">Started at</dt>
                     <dd><time dateTime={incident.startedAt}>{formatExactTimestamp(incident.startedAt)}</time></dd>

@@ -1,6 +1,5 @@
 import { isPermanentError } from "../../lib/query-client";
 import type { UseQueryResult } from "@tanstack/react-query";
-import { Check } from "lucide-react";
 import type { Heartbeat } from "../../types/monitor.types";
 import { formatExactTimestamp, formatRelativeTime } from "../../utils/format";
 import { Button } from "../ui/button";
@@ -19,11 +18,12 @@ function ReceiptTimeline({ entries }: { entries: Heartbeat[] }) {
   const oldest = timestamps[timestamps.length - 1];
   if (latest === oldest) return null;
   return (
-    <figure className="mb-3 rounded-lg bg-muted px-3 py-3 text-xs text-muted-foreground">
-      <figcaption>Recorded signals from oldest to newest</figcaption>
-      <div aria-hidden="true" className="relative mx-1 mt-2 h-6">
-        {entries.map(({ _id }, i) => (
-          <span key={_id} className="absolute h-full w-0.5 rounded bg-primary"
+    <figure className="mb-3 rounded-md border bg-background px-3 py-3 text-xs text-muted-foreground">
+      <figcaption>Recorded receipts · oldest to newest</figcaption>
+      <div aria-hidden="true" className="relative mx-1 my-3 h-7 bg-[repeating-linear-gradient(90deg,#262626_0_1px,transparent_1px_10%)]">
+        {entries.map(({ _id, receivedAt }, i) => (
+          <span key={_id} title={formatExactTimestamp(receivedAt)}
+            className="absolute h-full w-[3px] -translate-x-1/2 rounded-sm bg-foreground hover:bg-muted-foreground"
             style={{ left: `${100 * (timestamps[i] - oldest) / (latest - oldest)}%` }} />
         ))}
       </div>
@@ -67,24 +67,21 @@ export function RecentHeartbeats({ history }: { history: UseQueryResult<Heartbea
         ) : (
           <>
           <ReceiptTimeline entries={history.data} />
-          <ul aria-label="Received heartbeats" tabIndex={0} className="max-h-96 overflow-y-auto divide-y divide-border pr-2">
+          <ul aria-label="Received heartbeats" tabIndex={0} className="max-h-64 overflow-y-auto divide-y divide-border pr-2">
             {history.data.map(({ _id, receivedAt }) => (
-              <li key={_id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                <div>
+              <li key={_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:gap-3">
                   <time dateTime={receivedAt}>{formatExactTimestamp(receivedAt)}</time>
-                  <p className="mt-1 text-xs text-muted-foreground">{formatRelativeTime(receivedAt)}</p>
+                  <p className="mt-1 sm:mt-0 text-xs text-muted-foreground">{formatRelativeTime(receivedAt)}</p>
                 </div>
-                <span className="health healthy">
-                  <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                  Received
-                </span>
+                <span className="text-xs text-muted-foreground">Received</span>
               </li>
             ))}
           </ul>
           </>
         )}
         <p className="mt-2 border-t border-border pt-3 text-xs text-muted-foreground">
-          Heartbeat history is retained for 30 days.
+          Receipts expire after 30 days. Gaps alone do not establish downtime.
         </p>
       </CardContent>
     </Card>

@@ -1,4 +1,4 @@
-import { Plus, Radio } from "lucide-react";
+import { Plus, Activity } from "lucide-react";
 import { Button } from "../ui/button";
 import { Card, CardContent } from "../ui/card";
 
@@ -10,8 +10,10 @@ export function MonitorEmptyState({ onCreateClick }: MonitorEmptyStateProps) {
   return (
     <Card>
       <CardContent className="flex flex-col items-center justify-center px-6 py-16 text-center">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-          <Radio className="h-5 w-5" aria-hidden="true" />
+        <div className="flex items-center gap-3 text-muted-foreground" aria-hidden="true">
+          <code>job.sh</code><span className="w-10 border-t border-dashed border-input" />
+          <Activity size={24} /><span className="w-10 border-t border-dashed border-input" />
+          <span className="health pending">Pending</span>
         </div>
         <h2 className="mt-4 text-base font-semibold text-foreground">
           No monitors yet

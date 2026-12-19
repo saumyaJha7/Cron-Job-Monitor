@@ -54,11 +54,11 @@ export function AuthCard({ initialError = null }: AuthCardProps) {
   return (
     <main className="auth-bg flex min-h-dvh flex-col items-center justify-center gap-6 px-4 py-12">
       <Brand />
-      <Card className="w-full max-w-[420px] p-2 shadow-sm">
+      <Card className="w-full max-w-[384px] p-3">
         <CardHeader className="space-y-3 pb-6">
-          <h1 className="text-2xl font-bold">Sign in to Cron Job Monitor</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
           <CardDescription>
-            {intent ? "Sign in to create your first monitor." : "Check job health, heartbeats, and incident history."}
+            {intent ? "Sign in to create your first monitor." : "Check job health and review recent incidents."}
           </CardDescription>
         </CardHeader>
 
@@ -74,7 +74,7 @@ export function AuthCard({ initialError = null }: AuthCardProps) {
 
           <Button
             variant="outline"
-            className="h-12 w-full"
+            className="h-11 w-full"
             disabled={loadingProvider !== null}
             onClick={() => void handleSocialSignIn("google")}
           >
@@ -88,7 +88,7 @@ export function AuthCard({ initialError = null }: AuthCardProps) {
 
           <Button
             variant="outline"
-            className="h-12 w-full"
+            className="h-11 w-full"
             disabled={loadingProvider !== null}
             onClick={() => void handleSocialSignIn("github")}
           >
@@ -101,7 +101,7 @@ export function AuthCard({ initialError = null }: AuthCardProps) {
           </Button>
         </CardContent>
       </Card>
-      <Link className="inline-flex items-center gap-2 rounded-md bg-background p-3 text-sm font-semibold hover:underline" to="/">
+      <Link className="inline-flex items-center gap-2 rounded-md p-3 text-sm text-muted-foreground hover:text-foreground hover:underline" to="/">
         <ArrowLeft size={16} aria-hidden="true" /> Back to home
       </Link>
     </main>
