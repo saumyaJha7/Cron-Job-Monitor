@@ -37,7 +37,10 @@ The extra token lookup and reads cost latency but allow worker and HTTP paths to
 
 ## Failure scenarios and limitations
 
-A stalled operation blocks its key. Crashes, external writers and replicas escape this boundary.
+A stalled operation blocks its key. Because the lock is a promise queue with no
+timeout or cancellation, an operation that never settles can retain the
+per-monitor tail and map entry indefinitely. Crashes, external writers and
+replicas escape this boundary.
 
 ## Future improvements
 

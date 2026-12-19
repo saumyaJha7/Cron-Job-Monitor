@@ -64,3 +64,133 @@ Detect missed heartbeats for `healthy` monitors asynchronously on a recurring de
 ### Pending Developer Verification
 - Live MongoDB Atlas end-to-end lifecycle test: create monitor (`pending`) -> send heartbeat (`healthy`) -> wait past `interval + gracePeriod` -> verify worker logs `[MonitorWorker] Marked 1 monitor as down` -> refresh dashboard/details UI (`down`) -> send recovery heartbeat (`healthy`) -> refresh UI (`healthy`).
 - Live process `SIGINT`/`SIGTERM` graceful shutdown verification.
+
+---
+
+## Activity 1 — Concurrency and Per-Monitor Mutex Analysis
+
+### Problem Addressed
+
+Understand and verify how the application prevents race conditions between
+heartbeat ingestion, downtime detection, incident creation and recovery.
+The analysis focused on the process-local per-monitor mutex and its integration
+with heartbeat, worker, incident, edit and delete paths.
+
+### CodeZero Assistance
+
+CodeZero analyzed the actual repository and explained:
+
+- Race conditions between heartbeat ingestion and downtime detection.
+- The promise-based per-monitor mutex and normalized monitor keys.
+- Conditional lock-map cleanup and lock release through `finally`.
+- Concurrent heartbeat timestamp protection using MongoDB `$max`.
+- Isolation between different monitor keys.
+- Process-local synchronization limitations.
+- The possibility that an indefinitely pending operation retains a lock.
+
+CodeZero also identified that incident and recovery notifications can be
+published out of order because publication occurs outside the monitor mutex.
+
+### Relevant Source Files
+
+- `backend/src/utils/monitor-lock.ts`
+- `backend/src/controllers/heartbeat.controller.ts`
+- `backend/src/workers/monitor.worker.ts`
+- `backend/src/services/incident.service.ts`
+- `backend/src/controllers/monitor.controller.ts`
+- `backend/src/models/monitor.model.ts`
+- `backend/src/models/incident.model.ts`
+- `backend/tests/monitor-lock.test.ts`
+- `backend/tests/incidents.test.js`
+- `docs/decisions/ADR-005-mutex.md`
+- `docs/decisions/ADR-004-worker.md`
+- `docs/decisions/ADR-006-repair.md`
+
+### Independent Verification
+
+The following commands were executed from `backend/`.
+
+```powershell
+bun test tests/monitor-lock.test.ts
+```
+
+Observed result:
+
+- 1 passed
+- 0 failed
+- 5 `expect()` calls
+- 37 ms total execution time
+
+The integration test was run with:
+
+```powershell
+$env:RUN_INCIDENT_DB_TESTS="1"
+bun test tests/incidents.test.js
+```
+
+Observed result:
+
+- 1 passed
+- 0 failed
+- 99 `expect()` calls
+- 29.66 seconds total execution time
+- The isolated MongoDB test database was successfully removed
+- Duplicate open incident insertion was rejected
+- Lifecycle, ownership, concurrency and partial failure checks passed
+
+The two test files therefore produced 2 passed tests, 0 failed tests and
+104 assertions total. Error logs printed during the integration test were
+associated with intentionally injected failure scenarios.
+
+The user supplied screenshots corresponding to these test executions. The
+screenshots show the same pass counts, assertion counts and test durations.
+
+### Critical Evaluation
+
+CodeZero suggested that a heartbeat winning the lock could make the monitor no
+longer healthy. That explanation was imprecise.
+
+An ordinary healthy heartbeat preserves the healthy state while refreshing
+`lastPingedAt`, which moves the overdue deadline forward. The lock prevents
+the worker from detecting downtime from a stale monitor snapshot, while the
+MongoDB `$max` update preserves the newest receipt timestamp.
+
+### Engineering Decision
+
+Notification publication remains outside the mutex. This avoids extending the
+critical section with Redis owner lookup and queue operations. The
+publication-order limitation is now documented in
+`docs/decisions/ADR-012-notification-delivery.md` and
+`docs/KNOWN_LIMITATIONS.md`.
+
+Moving enqueueing inside the mutex would reduce the ordering window, but it
+would not independently guarantee email delivery order because asynchronous
+workers and retries can still reorder delivery. Strict notification ordering
+is therefore outside the current MVP scope.
+
+The process-local mutex has no timeout or cancellation. An operation that
+never settles can retain the per-monitor tail and map entry indefinitely.
+This limitation is documented in `docs/decisions/ADR-005-mutex.md` and
+`docs/KNOWN_LIMITATIONS.md`.
+
+### Outcome
+
+The existing concurrency design passed the independent automated verification
+performed for this activity.
+
+No application logic changes were required. The activity resulted only in
+documentation updates describing the verified behavior and its accepted
+limitations.
+
+### Learning
+
+- A per-monitor FIFO queue prevents same-monitor transitions from overlapping
+  within one backend process.
+- Lock release in `finally` allows waiting operations to continue after a
+  rejected operation.
+- Conditional map cleanup prevents an older lock release from deleting a newer
+  tail.
+- Independent monitor keys can proceed concurrently.
+- The mutex does not coordinate separate backend processes or external writers.
+- Publication outside the lock preserves monitoring availability but permits
+  incident/recovery enqueue reordering.
