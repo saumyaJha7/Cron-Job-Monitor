@@ -120,7 +120,22 @@ domain or custom frontend domain.
 
 ### SMTP
 
-Use an external SMTP provider with dedicated application credentials.
+Use **Gmail with a dedicated test account and App Password** for controlled
+local development and verification.
+
+For AWS production, use **Amazon SES** with a verified sender domain or email
+address. SES is the preferred production provider because it is managed by
+AWS, uses regional SMTP endpoints, and integrates with AWS secrets and
+operational tooling.
+
+The two environments should use separate credentials:
+
+- Local testing: a dedicated Gmail account with 2-Step Verification and an
+  App Password
+- AWS production: Amazon SES SMTP credentials
+
+Do not use a personal Gmail password or reuse production credentials for
+local testing.
 
 The backend must receive:
 
@@ -134,6 +149,52 @@ The backend must receive:
 
 The SMTP password and Redis authentication token should be stored in AWS
 Secrets Manager or ECS task secrets, not committed to the repository.
+
+### SMTP provider decision
+
+The selected SMTP strategy is:
+
+| Environment | Provider | Authentication |
+|---|---|---|
+| Local verification | Gmail | Dedicated test account with App Password |
+| AWS production | Amazon SES | SES SMTP username and password |
+
+For local testing, the expected Gmail settings are:
+
+```env
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_REQUIRE_TLS=true
+SMTP_USER=<dedicated-test-account@gmail.com>
+SMTP_PASS=<gmail-app-password>
+SMTP_FROM=<dedicated-test-account@gmail.com>
+```
+
+The Gmail App Password is generated from the dedicated account's Google
+Account security settings after enabling 2-Step Verification. It is not the
+account's normal password.
+
+For AWS production, the expected SES settings are:
+
+```env
+SMTP_HOST=email-smtp.<aws-region>.amazonaws.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_REQUIRE_TLS=true
+SMTP_USER=<ses-smtp-username>
+SMTP_PASS=<ses-smtp-password>
+SMTP_FROM=<verified-sender@your-domain.com>
+```
+
+The sender domain or sender email must be verified in the selected AWS region.
+SES begins in sandbox mode, which permits sending only to verified recipient
+addresses. Production access must be requested before general users can receive
+notifications.
+
+SES SMTP credentials are separate from AWS IAM access keys. Store the SES
+SMTP username and password in AWS Secrets Manager and inject them into the ECS
+task.
 
 ## Alternative AWS architectures
 
