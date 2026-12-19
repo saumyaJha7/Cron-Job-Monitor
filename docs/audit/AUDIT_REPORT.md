@@ -78,9 +78,9 @@
 - Asynchronous 30-day MongoDB TTL deletion for heartbeats.
 - Latest 50 rows cap with no pagination; short polling (10s / 60s fallback) instead of WebSockets/SSE.
 
-## 7. Proposed Code0 review activities (not yet performed)
+## 7. Historical proposed Code0 review activities
 
-> These are **suggested independent activities** for the developer to run using the Code0 VS Code extension. None of the changes in this audit are represented as Code0 work.
+> This is a historical list of suggested independent activities. It does not claim that every proposal was performed. The three genuine completed CodeZero activities are recorded separately in [CODE0_USAGE.md](../CODE0_USAGE.md). None of the changes in this audit are represented as Code0 work.
 
 1. **Per-monitor mutex and concurrency correctness**
    - Files: `backend/src/utils/monitor-lock.ts`, `backend/src/controllers/heartbeat.controller.ts`

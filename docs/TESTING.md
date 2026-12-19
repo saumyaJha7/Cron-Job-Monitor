@@ -143,6 +143,29 @@ Both providers used the expected callback paths. The UI originally showed a raw 
 
 Use a dedicated Redis instance and a disposable MongoDB test environment. Do not use production queues. Run from the repository root in PowerShell with Docker Desktop running.
 
+### Selected CodeZero verification
+
+The notification test file was executed twice from `backend/`:
+
+```powershell
+bun test tests/notifications.test.ts
+```
+
+Without `TEST_REDIS_URL`, this run passed 6 tests, skipped 1 real BullMQ
+integration test and recorded 49 assertions.
+
+```powershell
+$env:TEST_REDIS_URL = "redis://127.0.0.1:6379"
+bun test tests/notifications.test.ts
+```
+
+With a dedicated local Redis endpoint, the run passed all 7 tests with 58
+assertions. The real BullMQ test covered duplicate enqueueing, temporary
+failure, retry, invalid jobs, retry exhaustion and draining. The first and
+second executions were repeated runs of the same test file; they are not
+distinct test cases. The selected CodeZero evidence is recorded in
+[CODE0_USAGE.md](CODE0_USAGE.md).
+
 ```powershell
 $env:REDIS_HOST_PORT = "36379"
 docker compose -p cron_notification_checks up -d --wait redis

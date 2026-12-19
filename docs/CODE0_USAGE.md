@@ -1,4 +1,4 @@
-# Code0 / AI-Assisted Development Usage
+# CodeZero / AI-Assisted Development Usage
 
 ## Activity: Implement Monitor CRUD Frontend
 
@@ -367,3 +367,242 @@ heartbeat query plan, incident query plan and execution statistics. The
 screenshots show the observed index names, stages, document counts and key
 counts described above. No credentials, private email addresses or heartbeat
 tokens were added to this documentation.
+
+---
+
+## Activity 3 — BullMQ and Notification Reliability
+
+### Problem Addressed
+
+Analyze and independently verify the reliability, modularity, failure handling
+and delivery semantics of the Redis, BullMQ and Nodemailer notification
+subsystem.
+
+### CodeZero Assistance
+
+CodeZero inspected the actual repository and analyzed:
+
+- Event capture and the notification producer.
+- Deterministic event and job IDs.
+- Producer and consumer Redis connections.
+- BullMQ queue configuration.
+- Notification worker and channel dispatcher.
+- Email handler and SMTP provider.
+- Monitor transition integration points.
+- Retryable and permanent failures.
+- Exponential backoff and retry exhaustion.
+- Job retention and deduplication.
+- Stalled-job recovery.
+- MongoDB-to-Redis consistency limitations.
+- Notification ordering.
+- Transactional outbox as a future improvement.
+
+### Relevant Source Files
+
+- `backend/src/notifications/producer.ts`
+- `backend/src/notifications/events.ts`
+- `backend/src/notifications/queue.ts`
+- `backend/src/notifications/worker.ts`
+- `backend/src/notifications/dispatcher.ts`
+- `backend/src/notifications/email/handler.ts`
+- `backend/src/notifications/email/smtp.ts`
+- `backend/src/notifications/lifecycle.ts`
+- `backend/src/controllers/heartbeat.controller.ts`
+- `backend/src/workers/monitor.worker.ts`
+- `backend/tests/notifications.test.ts`
+- `backend/tests/incidents.test.js`
+- `docs/decisions/ADR-010-notification-queue.md`
+- `docs/decisions/ADR-011-notification-contracts.md`
+- `docs/decisions/ADR-012-notification-delivery.md`
+
+### Independent Verification
+
+The notification test file was executed from `backend/`.
+
+First execution:
+
+```powershell
+bun test tests/notifications.test.ts
+```
+
+Observed result:
+
+- 6 passed
+- 1 skipped
+- 0 failed
+- 49 `expect()` calls
+- 900 ms total execution time
+
+The real BullMQ integration test was skipped because `TEST_REDIS_URL` was not
+configured.
+
+Second execution:
+
+```powershell
+$env:TEST_REDIS_URL="redis://127.0.0.1:6379"
+bun test tests/notifications.test.ts
+```
+
+Observed result:
+
+- 7 passed
+- 0 failed
+- 0 skipped
+- 58 `expect()` calls
+- 1.52 seconds total execution time
+
+The Redis-enabled run exercised duplicate enqueueing, temporary failure,
+exponential retry, invalid jobs, retry exhaustion and worker draining. The
+tests also verified unavailable SMTP handling, provider detail privacy and
+prompt failure when Redis was unavailable.
+
+The database-backed incident integration test executed during Activity 1 also
+verified that notification publication failures do not roll back monitoring
+changes.
+
+The first and second executions were repeated runs of the same test file.
+They are not counted as distinct test cases in the overall summary.
+
+### Critical Evaluation
+
+The following guarantees and limitations are distinct:
+
+1. MongoDB-to-Redis publication is best-effort.
+2. Successfully enqueued BullMQ jobs support retries and stalled-job recovery.
+3. Notification processing can occur more than once.
+4. SMTP delivery is not exactly-once.
+5. Bounded retries can terminate without successful delivery.
+6. Deterministic job IDs provide deduplication only while the corresponding job
+   remains in the queue.
+7. Strict notification ordering is not guaranteed.
+8. SMTP provider acceptance does not guarantee inbox delivery.
+
+This activity does not claim end-to-end at-least-once notification delivery.
+MongoDB success does not guarantee that a Redis job exists, and a successful
+SMTP acceptance does not prove inbox placement.
+
+CodeZero identified a newly documented limitation: the producer's two-second
+`Promise.race` timeout does not cancel the underlying `queue.add` operation.
+Redis can accept a job after the producer reports a publication timeout.
+Therefore, a publication failure log does not conclusively prove that the job
+was lost, and the publication outcome can be ambiguous.
+
+This finding was evaluated through source inspection. A separate timeout
+experiment was not executed.
+
+### Engineering Decisions
+
+The existing implementation remains appropriate for the MVP.
+
+The subsystem separates responsibilities:
+
+- `capture` and `createProducer` create a minimal transition snapshot and
+  resolve the verified owner.
+- `eventId` and `occurredAt` define deterministic IDs and event timestamps.
+- `openQueue` owns producer and consumer Redis connections, job defaults,
+  bounded enqueueing and drain behavior.
+- `createWorker` validates job identity and dispatches work.
+- `createDispatcher` selects a channel handler.
+- `emailHandler` validates recipient delivery data and chooses templates.
+- `smtpProvider` owns Nodemailer transport and SMTP error classification.
+- `lifecycle` composes the runtime and detaches it at shutdown.
+
+Potential future improvements include:
+
+- A transactional outbox for durable event publication. This improves
+  MongoDB-to-Redis consistency but requires coordinated writes, a relay,
+  retention and recovery rules.
+- Longer-lived event deduplication. This improves duplicate suppression after
+  current queue retention expires but requires storage and cleanup policy.
+- Per-monitor ordered event processing. This can reduce incident/recovery
+  reordering but adds sequencing, concurrency and failure-management
+  complexity.
+- Improved SMTP error classification. This can distinguish more temporary,
+  permanent and ambiguous provider failures but requires careful handling of
+  provider-specific responses.
+- Failed-job inspection and operational tooling. This improves diagnosis and
+  recovery but adds interface and access-control requirements.
+- Notification delivery observability. This improves alerting and auditability
+  but requires metrics, logs and data-retention decisions.
+- Managed email providers where appropriate. They can add bounce handling,
+  webhooks and delivery status but introduce vendor-specific integration and
+  provider constraints.
+
+These improvements were deliberately deferred because they add infrastructure,
+operational complexity and consistency responsibilities beyond the current
+MVP requirements.
+
+### Outcome
+
+The notification subsystem passed all seven notification tests when Redis was
+enabled, including the real BullMQ integration test.
+
+No application code changes were required as a result of this activity.
+
+### Learning
+
+- Deterministic IDs prevent duplicate queue entries while a matching job
+  remains in the queue, but they do not make external delivery exactly-once.
+- BullMQ retries and stalled-job recovery apply to successfully queued jobs.
+- The producer and worker use different Redis connection retry settings for
+  their different responsibilities.
+- The queue's bounded add deadline improves caller responsiveness but creates
+  an ambiguous publication outcome.
+- A transactional outbox would address a different failure boundary than
+  BullMQ retrying.
+- Provider acceptance, worker completion and inbox delivery are separate
+  outcomes.
+
+---
+
+## Overall Verification Summary
+
+The following figures represent the selected CodeZero verification activities,
+not necessarily the entire project's test suite:
+
+| Activity | Distinct test cases | Assertions |
+|---|---:|---:|
+| Concurrency and mutex | 1 | 5 |
+| Database-backed incident integration | 1 | 99 |
+| Notification suite with Redis enabled | 7 | 58 |
+| **Total** | **9** | **162** |
+
+Additionally:
+
+- Nine live MongoDB indexes were inspected.
+- Two MongoDB query execution plans were verified.
+- Three genuine CodeZero activities were completed.
+
+The notification test file was first executed without Redis, where 6 tests
+passed and 1 was skipped. The Redis-enabled execution replaced that skipped
+case with a passing real BullMQ integration test. It is not counted separately
+from the 7-test Redis-enabled suite.
+
+## Overall Reflection
+
+CodeZero helped investigate the existing concurrency, database and notification
+architecture by tracing actual source files and identifying the relevant
+failure boundaries.
+
+Its findings were independently verified through source inspection,
+repository tests, MongoDB Atlas index inspection and query execution plans.
+The concurrency explanation concerning a healthy heartbeat's state was
+corrected: an ordinary healthy heartbeat preserves healthy status and moves
+the overdue deadline forward.
+
+The analysis newly identified two limitations:
+
+- A never-settling operation can retain a process-local per-monitor lock.
+- A two-second producer timeout does not cancel the underlying queue add, so
+  Redis publication outcome can remain ambiguous.
+
+The existing implementation was retained where those limitations were accepted
+MVP trade-offs. Transactional outbox publication, longer-lived deduplication,
+ordered event processing and separate notification deployment add complexity,
+operational responsibilities and consistency requirements that were not
+required by the current scope.
+
+The activities reinforced that concurrency protection, database consistency,
+queue retry semantics and external email delivery are separate concerns.
+Independent verification is necessary before treating an AI explanation as a
+validated engineering conclusion.

@@ -28,6 +28,7 @@ Run one backend instance. The in-memory lock cannot coordinate other writers. An
 These [MVP decisions](decisions/ADR-012-notification-delivery.md) favor monitoring availability.
 
 - MongoDB and Redis writes are separate. An incident write error, failed account lookup, crash or unavailable Redis can permanently lose an alert. Repair of incident history does not replay it.
+- The producer's two-second queue-add deadline uses a `Promise.race` and does not cancel the underlying Redis operation. Redis may accept a job after the producer reports a timeout, so a publication failure log does not prove that the job was lost. This publication outcome is ambiguous. The limitation was identified through source inspection, not a separate timeout experiment.
 - Processing may repeat. There is no exactly-once delivery. A retry may deliver a duplicate or arrive after a recovery. SMTP acceptance gives no guarantee of inbox delivery.
 - Incident and recovery publication occurs outside the per-monitor mutex. A later operation can enqueue recovery before an earlier incident publication completes, so notification jobs can arrive out of order. Moving enqueueing inside the mutex would reduce this ordering window but would not guarantee SMTP delivery order because workers and retries remain asynchronous.
 - Redis persistence and storage health determine durability. Eviction or data loss can remove jobs. Retention limits discard failed jobs and do not cap the pending or delayed backlog during outages.

@@ -54,7 +54,7 @@ Independent choices include global off by default, a versioned nested transition
 - Backend `bun test` passed 7 with 2 opt-in skips. With RUN_INCIDENT_DB_TESTS=1 and TEST_REDIS_URL=redis://127.0.0.1:36379 the same command passed 9 of 9 with 162 assertions.
 - Frontend `bun run lint` and `bun run build --outDir "$env:TEMP/heartbeat-e2e-01a287a8/dark"` passed with the test API origin.
 - The controlled Chrome exercise passed again after the Redis changes. A local receiver accepted the two expected multipart messages and no additional mail after opt-out. The user session used simulated GitHub authorization. The [test record](TESTING.md#notification-checks) distinguishes these checks from live provider verification.
-- Real external SMTP, inbox delivery and live OAuth success remain unverified. Code0 was unavailable in this environment. No Code0 interaction is claimed. Existing assistance records are unchanged. For independent review, trace the two persisted transition paths and repeat the Redis restart and SMTP rejection cases.
+- Real external SMTP, inbox delivery and live OAuth success remain unverified. This earlier report did not claim a Code0 interaction. The later genuine CodeZero activities are recorded separately in [CODE0_USAGE.md](CODE0_USAGE.md). For independent review, trace the two persisted transition paths and repeat the Redis restart and SMTP rejection cases.
 
 ## Modularity audit
 

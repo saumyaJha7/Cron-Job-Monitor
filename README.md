@@ -27,3 +27,6 @@ Publication is best effort. Check incident history when an email is missing.
 
 Run one backend instance. Start each project with `bun run dev` after setting
 up the environment files. Read the [architecture and testing guide](docs/README.md).
+
+For the completed CodeZero assessment evidence, see
+[CodeZero / AI-Assisted Development Usage](docs/CODE0_USAGE.md).
