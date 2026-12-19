@@ -17,5 +17,13 @@ MongoDB expires receipts asynchronously after 30 days. A failed history insert
 can leave a gap even when the POST returns 200. Incidents start when the worker detects downtime and normally remain until
 monitor deletion. Cleanup is best-effort. Orphaned incidents have no TTL.
 
+## Optional email notifications
+
+Owners can request downtime and recovery emails in the create and edit forms.
+The preference defaults to on, including for older monitors. Delivery is disabled globally by default.
+To enable it, install backend dependencies with `bun install`, run `docker compose up -d redis`
+and follow the [SMTP and Redis setup](docs/features/notifications.md). Use a controlled test mailbox first.
+Publication is best effort. Check incident history when an email is missing.
+
 Run one backend instance. Start each project with `bun run dev` after setting
 up the environment files. Read the [architecture and testing guide](docs/README.md).
